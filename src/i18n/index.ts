@@ -1,0 +1,133 @@
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+
+import { en, type Dictionary, type TranslationKey } from "./en";
+import { hu } from "./hu";
+
+export type Lang = "hu" | "en";
+export type { TranslationKey };
+
+const STORAGE_KEY = "teendok.lang";
+const dictionaries: Record<Lang, Dictionary> = { en, hu };
+
+let current: Lang | null = null;
+const listeners = new Set<() => void>();
+
+function isLang(value: unknown): value is Lang {
+  return value === "hu" || value === "en";
+}
+
+function detect(): Lang {
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    if (isLang(stored)) return stored;
+  } catch {
+    // storage unavailable: fall through to the browser language
+  }
+  return navigator.language.toLowerCase().startsWith("hu") ? "hu" : "en";
+}
+
+function getSnapshot(): Lang {
+  current ??= detect();
+  return current;
+}
+
+function getServerSnapshot(): Lang {
+  return "en";
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** True when the visitor picked a language themselves on this device. */
+export function hasStoredLang(): boolean {
+  try {
+    return isLang(window.localStorage.getItem(STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}
+
+export function setLang(lang: Lang) {
+  current = lang;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, lang);
+  } catch {
+    // ignore: the choice still applies for this visit
+  }
+  listeners.forEach((l) => l());
+}
+
+export function translate(
+  lang: Lang,
+  key: TranslationKey,
+  vars?: Record<string, string | number>,
+): string {
+  let text: string = dictionaries[lang][key];
+  if (vars) {
+    for (const [name, value] of Object.entries(vars)) {
+      text = text.replaceAll(`{${name}}`, String(value));
+    }
+  }
+  return text;
+}
+
+/** The locale used for dates and times: follows the chosen language. */
+function localeFor(lang: Lang): string {
+  if (lang === "hu") return "hu-HU";
+  if (typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("en")) {
+    return navigator.language;
+  }
+  return "en-GB";
+}
+
+export function formatDurationWith(lang: Lang, minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  const parts: string[] = [];
+  if (h > 0) parts.push(`${h} ${translate(lang, "unit.h")}`);
+  if (m > 0 || h === 0) parts.push(`${m} ${translate(lang, "unit.min")}`);
+  return parts.join(" ");
+}
+
+export function useI18n() {
+  const lang = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const t = useCallback(
+    (key: TranslationKey, vars?: Record<string, string | number>) => translate(lang, key, vars),
+    [lang],
+  );
+
+  return useMemo(() => {
+    const locale = localeFor(lang);
+    return {
+      lang,
+      setLang,
+      t,
+      /** "YYYY-MM-DD" (+ optional "HH:MM[:SS]") in the local date and time format. */
+      formatDeadline(date: string, time: string | null) {
+        const [y = 1970, mo = 1, d = 1] = date.split("-").map(Number);
+        if (time) {
+          const [hh = 0, mm = 0] = time.split(":").map(Number);
+          return new Intl.DateTimeFormat(locale, {
+            dateStyle: "medium",
+            timeStyle: "short",
+          }).format(new Date(y, mo - 1, d, hh, mm));
+        }
+        return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(
+          new Date(y, mo - 1, d),
+        );
+      },
+      formatDuration(minutes: number) {
+        return formatDurationWith(lang, minutes);
+      },
+    };
+  }, [lang, t]);
+}

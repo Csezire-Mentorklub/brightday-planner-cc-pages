@@ -11,6 +11,11 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@theme {
+  --font-sans: "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fredoka", "Nunito", ui-sans-serif, system-ui, sans-serif;
+}
+
 /*
  * Design system definition.
  *
@@ -55,6 +60,11 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-success: var(--success);
+  --shadow-card: var(--shadow-card);
+  --shadow-fab: var(--shadow-fab);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -75,26 +85,31 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
+  --radius: 1rem;
+  --background: oklch(0.985 0.012 85);
+  --foreground: oklch(0.24 0.05 290);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
+  --card-foreground: oklch(0.24 0.05 290);
   --popover: var(--card);
   --popover-foreground: var(--card-foreground);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
+  --primary: oklch(0.5 0.21 288);
+  --primary-foreground: oklch(0.99 0.005 85);
+  --secondary: oklch(0.95 0.025 85);
+  --secondary-foreground: oklch(0.24 0.05 290);
+  --muted: oklch(0.955 0.015 85);
+  --muted-foreground: oklch(0.46 0.04 290);
+  --accent: oklch(0.94 0.04 290);
+  --accent-foreground: oklch(0.24 0.05 290);
+  --destructive: oklch(0.53 0.22 27);
+  --destructive-foreground: oklch(0.99 0.005 85);
+  --warning: oklch(0.86 0.14 85);
+  --warning-foreground: oklch(0.36 0.09 65);
+  --success: oklch(0.52 0.14 155);
+  --border: oklch(0.9 0.02 85);
+  --input: oklch(0.82 0.03 85);
+  --ring: oklch(0.5 0.21 288);
+  --shadow-card: 0 2px 0 0 oklch(0.24 0.05 290 / 0.06), 0 8px 24px -12px oklch(0.24 0.05 290 / 0.18);
+  --shadow-fab: 0 10px 28px -8px oklch(0.5 0.21 288 / 0.6);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -108,6 +123,12 @@
   --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
   --sidebar-border: oklch(0.929 0.013 255.508);
   --sidebar-ring: oklch(0.704 0.04 256.788);
+
+  /* Default list colour (overridden by .lc-* classes) */
+  --lc: oklch(0.5 0.21 288);
+  --lc-soft: oklch(0.955 0.03 295);
+  --lc-ink: oklch(0.38 0.16 295);
+  --lc-on: oklch(0.99 0.005 85);
 }
 
 .dark {
@@ -154,5 +175,60 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+  }
+}
+
+/* List colours: a wrapper with .lc-<name> colours everything inside it. */
+.lc-red {
+  --lc: oklch(0.55 0.2 25);
+  --lc-soft: oklch(0.955 0.035 25);
+  --lc-ink: oklch(0.38 0.15 25);
+}
+.lc-orange {
+  --lc: oklch(0.55 0.2 50);
+  --lc-soft: oklch(0.955 0.035 50);
+  --lc-ink: oklch(0.38 0.15 50);
+}
+.lc-amber {
+  --lc: oklch(0.52 0.13 80);
+  --lc-soft: oklch(0.955 0.035 80);
+  --lc-ink: oklch(0.38 0.13 80);
+}
+.lc-green {
+  --lc: oklch(0.52 0.13 150);
+  --lc-soft: oklch(0.955 0.035 150);
+  --lc-ink: oklch(0.38 0.13 150);
+}
+.lc-teal {
+  --lc: oklch(0.52 0.13 195);
+  --lc-soft: oklch(0.955 0.035 195);
+  --lc-ink: oklch(0.38 0.13 195);
+}
+.lc-blue {
+  --lc: oklch(0.55 0.2 255);
+  --lc-soft: oklch(0.955 0.035 255);
+  --lc-ink: oklch(0.38 0.15 255);
+}
+.lc-violet {
+  --lc: oklch(0.55 0.2 295);
+  --lc-soft: oklch(0.955 0.035 295);
+  --lc-ink: oklch(0.38 0.15 295);
+}
+.lc-pink {
+  --lc: oklch(0.55 0.2 350);
+  --lc-soft: oklch(0.955 0.035 350);
+  --lc-ink: oklch(0.38 0.15 350);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
   }
 }
