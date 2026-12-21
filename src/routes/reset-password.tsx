@@ -63,12 +63,12 @@ function ResetPassword() {
 
   return (
     <div className="flex min-h-dvh flex-col items-center bg-background px-5 py-8 sm:justify-center">
-      <Link to="/" className="flex items-center gap-2 font-display text-2xl font-semibold">
+      <Link to="/" className="flex items-center gap-2 font-display text-2xl font-black">
         <LogoMark />
         {t("app.name")}
       </Link>
       <main className="mt-6 w-full max-w-md rounded-3xl border border-border bg-card p-5 shadow-card sm:p-7">
-        <h1 className="text-2xl font-semibold">{t("auth.setNewPassword")}</h1>
+        <h1 className="text-2xl font-black">{t("auth.setNewPassword")}</h1>
         {state === "checking" ? (
           <p role="status" className="mt-3 text-muted-foreground">
             {t("common.loading")}

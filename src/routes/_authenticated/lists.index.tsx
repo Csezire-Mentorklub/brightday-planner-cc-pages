@@ -101,7 +101,7 @@ function ListsHome() {
   return (
     <div>
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold">{t("lists.title")}</h1>
+        <h1 className="text-3xl font-black">{t("lists.title")}</h1>
         {lists.length > 0 ? (
           <Button
             variant={managing ? "default" : "outline"}
@@ -142,7 +142,7 @@ function ListsHome() {
                   <Icon className="size-7" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate font-display text-xl font-semibold">
+                  <span className="block truncate font-display text-xl font-black">
                     {list.name}
                   </span>
                   <span className="mt-1 flex flex-wrap gap-1.5 text-sm font-bold">

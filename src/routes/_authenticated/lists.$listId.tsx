@@ -117,7 +117,7 @@ function ListPage() {
         <span className="flex size-12 items-center justify-center rounded-2xl bg-(--lc-soft) text-(color:--lc-ink)">
           <Icon className="size-6" />
         </span>
-        <h1 className="truncate text-2xl font-semibold">{list.name}</h1>
+        <h1 className="truncate text-2xl font-black">{list.name}</h1>
         <button
           type="button"
           aria-label={t("lists.editNamed", { name: list.name })}

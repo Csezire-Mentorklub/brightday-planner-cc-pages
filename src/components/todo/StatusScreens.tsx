@@ -23,7 +23,7 @@ export function LoadError({ onRetry }: { onRetry: () => void }) {
       <div className="mx-auto flex size-16 items-center justify-center rounded-3xl bg-destructive/10 text-destructive">
         <CloudOff className="size-8" />
       </div>
-      <h2 className="mt-4 text-xl font-semibold">{t("common.loadErrorTitle")}</h2>
+      <h2 className="mt-4 text-xl font-black">{t("common.loadErrorTitle")}</h2>
       <p className="mt-1 text-muted-foreground">{t("common.loadErrorText")}</p>
       <Button className="mt-5 h-12 rounded-full px-6 text-base" onClick={onRetry}>
         {t("common.retry")}
@@ -48,7 +48,7 @@ export function EmptyState({
       <div className="mx-auto flex size-16 items-center justify-center rounded-3xl bg-(--lc) text-(color:--lc-on)">
         {icon}
       </div>
-      <h2 className="mt-4 text-xl font-semibold">{title}</h2>
+      <h2 className="mt-4 text-xl font-black">{title}</h2>
       <p className="mt-1 text-muted-foreground">{text}</p>
       {action ? <div className="mt-5">{action}</div> : null}
     </div>

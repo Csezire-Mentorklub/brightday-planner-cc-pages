@@ -53,7 +53,7 @@ function Landing() {
   return (
     <div className="min-h-dvh bg-background">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
-        <span className="flex items-center gap-2 font-display text-2xl font-semibold">
+        <span className="flex items-center gap-2 font-display text-2xl font-black">
           <LogoMark />
           {t("app.name")}
         </span>
@@ -67,7 +67,7 @@ function Landing() {
 
       <main className="mx-auto max-w-5xl px-5 pb-16">
         <section className="pt-8 pb-10 sm:pt-16 sm:text-center">
-          <h1 className="text-4xl leading-tight font-semibold text-balance sm:text-6xl">
+          <h1 className="text-4xl leading-tight font-black text-balance sm:text-6xl">
             {t("landing.title")}
           </h1>
           <p className="mt-4 text-lg text-muted-foreground sm:mx-auto sm:max-w-xl sm:text-xl">
@@ -91,7 +91,7 @@ function Landing() {
               <div className="flex size-12 items-center justify-center rounded-2xl bg-(--lc) text-(color:--lc-on)">
                 <Icon className="size-6" />
               </div>
-              <h2 className="mt-4 text-xl font-semibold">{title}</h2>
+              <h2 className="mt-4 text-xl font-black">{title}</h2>
               <p className="mt-1 text-foreground/80">{text}</p>
             </article>
           ))}

@@ -37,7 +37,7 @@ function AppLayout() {
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
           <Link
             to="/lists"
-            className="flex items-center gap-2 rounded-xl font-display text-2xl font-semibold"
+            className="flex items-center gap-2 rounded-xl font-display text-2xl font-black"
           >
             <LogoMark />
             {t("app.name")}

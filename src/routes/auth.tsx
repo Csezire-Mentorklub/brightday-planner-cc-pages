@@ -117,7 +117,7 @@ function AuthPage() {
 
   return (
     <div className="flex min-h-dvh flex-col items-center bg-background px-5 py-8 sm:justify-center">
-      <Link to="/" className="flex items-center gap-2 font-display text-2xl font-semibold">
+      <Link to="/" className="flex items-center gap-2 font-display text-2xl font-black">
         <LogoMark />
         {t("app.name")}
       </Link>
@@ -128,7 +128,7 @@ function AuthPage() {
             <div className="mx-auto flex size-16 items-center justify-center rounded-3xl bg-accent text-primary">
               <MailCheck className="size-8" />
             </div>
-            <h1 className="mt-4 text-2xl font-semibold">{t("auth.checkEmailTitle")}</h1>
+            <h1 className="mt-4 text-2xl font-black">{t("auth.checkEmailTitle")}</h1>
             <p className="mt-2 text-muted-foreground">{t("auth.checkEmail", { email })}</p>
             <Button
               variant="outline"
@@ -142,7 +142,7 @@ function AuthPage() {
           <>
             {mode === "forgot" ? (
               <div>
-                <h1 className="text-2xl font-semibold">{t("auth.resetTitle")}</h1>
+                <h1 className="text-2xl font-black">{t("auth.resetTitle")}</h1>
                 <p className="mt-1 text-muted-foreground">{t("auth.resetHelp")}</p>
               </div>
             ) : (

@@ -89,10 +89,10 @@ function SettingsPage() {
         <ArrowLeft className="size-5" />
         {t("lists.title")}
       </Link>
-      <h1 className="mt-2 text-3xl font-semibold">{t("settings.title")}</h1>
+      <h1 className="mt-2 text-3xl font-black">{t("settings.title")}</h1>
 
       <section className="mt-5 rounded-3xl border border-border bg-card p-5 shadow-card">
-        <h2 className="text-xl font-semibold">{t("settings.language")}</h2>
+        <h2 className="text-xl font-black">{t("settings.language")}</h2>
         <div className="mt-3 grid grid-cols-2 gap-2">
           {languages.map(({ id, label }) => (
             <button
@@ -113,7 +113,7 @@ function SettingsPage() {
       </section>
 
       <section className="mt-4 rounded-3xl border border-border bg-card p-5 shadow-card">
-        <h2 className="text-xl font-semibold">{t("settings.account")}</h2>
+        <h2 className="text-xl font-black">{t("settings.account")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">{t("settings.signedInAs")}</p>
         <p className="font-bold break-all">{userEmail}</p>
         <Button
