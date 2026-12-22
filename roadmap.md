@@ -1,4 +1,4 @@
 # Current tasks
-- Test changing the daily summary time and time zone and turning it off (on the owner's account, restoring the original settings afterwards).
-- Test account deletion with repeating tasks using a temporary test account (owner approved); confirm no rows are left.
-- Fix any issues found and add regression tests.
+No open tasks. Summary time, time zone and off switch passed the signed-in checks (owner's settings restored);
+account deletion with repeating tasks passed on a temporary account, leaving no rows.
+A time zone change now keeps the summary once a day (database trigger + `summaryDue` tests).
