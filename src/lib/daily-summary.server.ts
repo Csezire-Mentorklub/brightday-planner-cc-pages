@@ -3,7 +3,7 @@ import { EmailAPIError } from "@lovable.dev/email-js";
 import type { Lang } from "@/i18n";
 import type { DailySummaryProps, SummaryItem } from "@/lib/email-templates/daily-summary";
 import { sendTemplateEmail } from "@/lib/email-templates/send-email";
-import { addDays, clockOf, isPast, safeTimeZone } from "@/lib/recurrence";
+import { addDays, isPast, summaryDue } from "@/lib/recurrence";
 import { rollMissed } from "@/lib/recurrence-sync";
 
 const PAGE = 500;
@@ -58,9 +58,8 @@ export async function runDailySummaries(now: Date, appUrl: string) {
     lastId = profiles[profiles.length - 1]?.id ?? null;
 
     for (const profile of profiles) {
-      const clock = clockOf(now, safeTimeZone(profile.time_zone));
-      const hour = Number(clock.time.slice(0, 2));
-      if (hour < profile.digest_hour || profile.digest_last_sent === clock.today) continue;
+      const clock = summaryDue(profile, now);
+      if (!clock) continue;
       if (result.sent >= MAX_SENDS) break pages;
       result.checked += 1;
 

@@ -193,3 +193,17 @@ export function clockOf(now: Date = new Date(), timeZone?: string): Clock {
     time: `${parts["hour"]}:${parts["minute"]}`,
   };
 }
+
+/**
+ * The user's clock when today's daily summary is due for them: their chosen hour
+ * has come in their own time zone and today's has not gone out yet. Otherwise null.
+ */
+export function summaryDue(
+  profile: { time_zone: string | null; digest_hour: number; digest_last_sent: string | null },
+  now: Date,
+): Clock | null {
+  const clock = clockOf(now, safeTimeZone(profile.time_zone));
+  if (Number(clock.time.slice(0, 2)) < profile.digest_hour) return null;
+  if (profile.digest_last_sent !== null && profile.digest_last_sent >= clock.today) return null;
+  return clock;
+}
