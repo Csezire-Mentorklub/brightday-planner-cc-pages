@@ -32,6 +32,9 @@ use the editor.
 ## Project rules
 
 - All user-facing text lives in `src/i18n/en.ts` and `src/i18n/hu.ts`; components read it with `useI18n()`. Why: the UI must stay fully bilingual.
-- Signed-in pages live under `src/routes/_authenticated/` and read/write through the browser database client with row-level security; only account deletion uses a server function. Why: per-user isolation is enforced in the database, not in app code.
+- Signed-in pages live under `src/routes/_authenticated/` and read/write through the browser database client with row-level security; server code is only used for account deletion and the scheduled daily email. Why: per-user isolation is enforced in the database, not in app code.
 - Task ordering, overdue, countdown and duration rules live in `src/lib/ranking.ts` with tests in `src/test/ranking.test.ts`. Why: one tested source for the sorting rules.
 - A list's color reaches its children through the `lc-<color>` wrapper class and the `--lc*` CSS variables in `src/styles.css`. Why: tasks inherit their list's color without per-component color code.
+- Repeat rules live in `src/lib/recurrence.ts` (tests in `src/test/recurrence.test.ts`); closing an occurrence (completed, skipped, missed) always goes through the `advance_recurring_task` database function. Why: one atomic step shared by the browser and the scheduled job.
+- The notification center is computed from open tasks in `src/lib/notifications.ts`; "read" is one timestamp on the profile, with no notifications table. Why: notices can never drift from the tasks.
+- The daily email is sent by the hourly scheduled route `/api/public/jobs/daily-summary` (logic in `src/lib/daily-summary.server.ts`), which picks users by their own hour and time zone. Why: one schedule serves every time zone.
