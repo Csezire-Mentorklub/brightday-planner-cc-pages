@@ -45,6 +45,23 @@ export function dayOfMonth(date: string): number {
   return toUtc(date).getUTCDate();
 }
 
+/** Keep the monthly anchor when an edit does not move the usual deadline. */
+export function monthlyRepeatDay(
+  date: string,
+  previousDate: string | null | undefined,
+  previousRule: Pick<RecurrenceRule, "frequency" | "month_day"> | null,
+  onlyThis: boolean,
+): number {
+  if (
+    previousRule?.frequency === "monthly" &&
+    previousRule.month_day !== null &&
+    (onlyThis || date === previousDate)
+  ) {
+    return previousRule.month_day;
+  }
+  return dayOfMonth(date);
+}
+
 function step(rule: RecurrenceRule, after: string): string {
   switch (rule.frequency) {
     case "weekly": {

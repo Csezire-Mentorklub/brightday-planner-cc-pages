@@ -24,7 +24,7 @@ import { useTodoMutation } from "@/hooks/use-todo-mutation";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { colorClass, iconFor } from "@/lib/list-style";
 import { durationFromSubtasks, effectiveDuration, type Importance } from "@/lib/ranking";
-import { clockOf, dayOfMonth, weekdayOf } from "@/lib/recurrence";
+import { clockOf, monthlyRepeatDay, weekdayOf } from "@/lib/recurrence";
 import {
   changedTaskFields,
   createTask,
@@ -149,9 +149,7 @@ function TaskForm({
                 : [],
             month_day:
               repeat.frequency === "monthly"
-                ? scope === "this" && series?.month_day
-                  ? series.month_day
-                  : dayOfMonth(day)
+                ? monthlyRepeatDay(day, task?.deadline_date, series, scope === "this")
                 : null,
             end_date: repeat.endDate,
             missed_policy: repeat.missedPolicy,

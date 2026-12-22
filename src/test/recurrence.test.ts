@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   clockOf,
   isPast,
+  monthlyRepeatDay,
   nextAfter,
   nextOccurrence,
   planMissed,
@@ -64,6 +65,28 @@ describe("next occurrence", () => {
         series_base: { deadline_date: "2027-03-01" },
       }),
     ).toBe("2027-03-11");
+  });
+});
+
+describe("monthly repeat edits", () => {
+  const monthly = rule({ frequency: "monthly", month_day: 31 });
+
+  it("keeps the original day after renaming a short-month occurrence for all future ones", () => {
+    const month_day = monthlyRepeatDay("2027-02-28", "2027-02-28", monthly, false);
+    expect(month_day).toBe(31);
+    expect(nextOccurrence({ ...monthly, month_day }, "2027-02-28")).toBe("2027-03-31");
+  });
+
+  it("uses the new day when the deadline is moved for all future ones", () => {
+    expect(monthlyRepeatDay("2027-02-20", "2027-02-28", monthly, false)).toBe(20);
+  });
+
+  it("keeps the usual day when only this occurrence is moved", () => {
+    expect(monthlyRepeatDay("2027-02-20", "2027-02-28", monthly, true)).toBe(31);
+  });
+
+  it("takes the deadline day when switching from another frequency to monthly", () => {
+    expect(monthlyRepeatDay("2027-02-20", "2027-02-20", rule({}), false)).toBe(20);
   });
 });
 
