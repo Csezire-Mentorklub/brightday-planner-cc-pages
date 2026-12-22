@@ -1,25 +1,36 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ArrowLeft, Check, LogOut, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/todo/ConfirmDialog";
+import { fieldClass } from "@/components/todo/fields";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { useTodoMutation } from "@/hooks/use-todo-mutation";
 import { useI18n, type Lang } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { deleteAccount } from "@/lib/account.functions";
-import { saveLanguage } from "@/lib/todo-data";
+import { profileQuery, saveLanguage, updateProfile } from "@/lib/todo-data";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
     meta: [
       { title: "Settings — Teendők" },
-      { name: "description", content: "Change the language or manage your Teendők account." },
+      { name: "description", content: "Change the language, reminders or your Teendők account." },
       { property: "og:title", content: "Settings — Teendők" },
-      { property: "og:description", content: "Change the language or manage your Teendők account." },
+      { property: "og:description", content: "Change the language, reminders or your Teendők account." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -27,6 +38,93 @@ export const Route = createFileRoute("/_authenticated/settings")({
   }),
   component: SettingsPage,
 });
+
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+
+function timeZones(current: string): string[] {
+  const all = "supportedValuesOf" in Intl ? Intl.supportedValuesOf("timeZone") : [];
+  return all.includes(current) ? all : [current, ...all];
+}
+
+function ReminderSettings() {
+  const { t, formatHour } = useI18n();
+  const { data: profile } = useQuery(profileQuery);
+  const save = useTodoMutation(updateProfile);
+  if (!profile) return null;
+
+  const zone = profile.time_zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  return (
+    <section className="mt-4 rounded-3xl border border-border bg-card p-5 shadow-card">
+      <h2 className="text-xl font-black">{t("settings.reminders")}</h2>
+
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+        <div>
+          <Label htmlFor="digest-enabled" className="text-base font-semibold">
+            {t("settings.digest")}
+          </Label>
+          <p className="text-sm text-muted-foreground">{t("settings.digestHelp")}</p>
+        </div>
+        <Switch
+          id="digest-enabled"
+          checked={profile.digest_enabled}
+          disabled={save.isPending}
+          onCheckedChange={(digest_enabled) => save.mutate({ digest_enabled })}
+        />
+      </div>
+
+      {profile.digest_enabled ? (
+        <div className="mt-4 space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="digest-hour" className="font-semibold">
+              {t("settings.digestTime")}
+            </Label>
+            <Select
+              value={String(profile.digest_hour)}
+              onValueChange={(value) => save.mutate({ digest_hour: Number(value) })}
+            >
+              <SelectTrigger id="digest-hour" className={fieldClass}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="max-h-72 rounded-xl">
+                {HOURS.map((hour) => (
+                  <SelectItem
+                    key={hour}
+                    value={String(hour)}
+                    className="min-h-11 rounded-lg text-base"
+                  >
+                    {formatHour(hour)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-sm text-muted-foreground">{t("settings.digestTimeHelp")}</p>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="digest-zone" className="font-semibold">
+              {t("settings.timeZone")}
+            </Label>
+            <Select value={zone} onValueChange={(time_zone) => save.mutate({ time_zone })}>
+              <SelectTrigger id="digest-zone" className={fieldClass}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="max-h-72 rounded-xl">
+                {timeZones(zone).map((name) => (
+                  <SelectItem key={name} value={name} className="min-h-11 rounded-lg text-base">
+                    {name.replaceAll("_", " ")}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <p className="text-sm text-muted-foreground">{t("settings.digestResubscribe")}</p>
+        </div>
+      ) : null}
+    </section>
+  );
+}
 
 function SettingsPage() {
   const { t, lang, setLang } = useI18n();
@@ -111,6 +209,8 @@ function SettingsPage() {
           ))}
         </div>
       </section>
+
+      <ReminderSettings />
 
       <section className="mt-4 rounded-3xl border border-border bg-card p-5 shadow-card">
         <h2 className="text-xl font-black">{t("settings.account")}</h2>

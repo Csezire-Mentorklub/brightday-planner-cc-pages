@@ -48,25 +48,40 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
+          digest_enabled: boolean
+          digest_hour: number
+          digest_last_sent: string | null
           id: string
           language: string | null
           last_list_id: string | null
+          notifications_seen_at: string
           plan: string
+          time_zone: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string
+          digest_enabled?: boolean
+          digest_hour?: number
+          digest_last_sent?: string | null
           id: string
           language?: string | null
           last_list_id?: string | null
+          notifications_seen_at?: string
           plan?: string
+          time_zone?: string | null
         }
         Update: {
           created_at?: string
+          digest_enabled?: boolean
+          digest_hour?: number
+          digest_last_sent?: string | null
           id?: string
           language?: string | null
           last_list_id?: string | null
+          notifications_seen_at?: string
           plan?: string
+          time_zone?: string | null
         }
         Relationships: []
       }
@@ -121,6 +136,92 @@ export type Database = {
           },
         ]
       }
+      task_occurrences: {
+        Row: {
+          created_at: string
+          due_date: string
+          id: string
+          series_id: string
+          status: string
+          task_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          due_date: string
+          id?: string
+          series_id: string
+          status: string
+          task_id?: string | null
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          due_date?: string
+          id?: string
+          series_id?: string
+          status?: string
+          task_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_occurrences_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "task_series"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_occurrences_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_series: {
+        Row: {
+          active: boolean
+          created_at: string
+          end_date: string | null
+          frequency: string
+          id: string
+          interval_days: number
+          missed_policy: string
+          month_day: number | null
+          user_id: string
+          weekdays: number[]
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          end_date?: string | null
+          frequency: string
+          id?: string
+          interval_days?: number
+          missed_policy?: string
+          month_day?: number | null
+          user_id?: string
+          weekdays?: number[]
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          end_date?: string | null
+          frequency?: string
+          id?: string
+          interval_days?: number
+          missed_policy?: string
+          month_day?: number | null
+          user_id?: string
+          weekdays?: number[]
+        }
+        Relationships: []
+      }
       tasks: {
         Row: {
           completed: boolean
@@ -133,6 +234,8 @@ export type Database = {
           importance: string
           list_id: string
           notes: string
+          series_base: Json | null
+          series_id: string | null
           title: string
           type: string
           user_id: string
@@ -149,6 +252,8 @@ export type Database = {
           importance?: string
           list_id: string
           notes?: string
+          series_base?: Json | null
+          series_id?: string | null
           title: string
           type?: string
           user_id?: string
@@ -164,6 +269,8 @@ export type Database = {
           importance?: string
           list_id?: string
           notes?: string
+          series_base?: Json | null
+          series_id?: string | null
           title?: string
           type?: string
           user_id?: string
@@ -176,6 +283,13 @@ export type Database = {
             referencedRelation: "lists"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "tasks_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "task_series"
+            referencedColumns: ["id"]
+          },
         ]
       }
     }
@@ -183,7 +297,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      advance_recurring_task: {
+        Args: {
+          p_dates: string[]
+          p_next_date: string
+          p_outcome: string
+          p_task_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never

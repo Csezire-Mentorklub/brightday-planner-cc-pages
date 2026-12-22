@@ -5,9 +5,12 @@ import {
   ChevronDown,
   Clock,
   GraduationCap,
+  History,
   ListChecks,
   Pencil,
   Plus,
+  Repeat,
+  SkipForward,
   Trash2,
   TriangleAlert,
 } from "lucide-react";
@@ -17,11 +20,13 @@ import { Input } from "@/components/ui/input";
 import { useTodoMutation } from "@/hooks/use-todo-mutation";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { daysLeft, effectiveDuration, isOverdue, subtaskAfterTask } from "@/lib/ranking";
+import { nextAfter } from "@/lib/recurrence";
 import {
   createSubtask,
   deleteSubtask,
   deleteTask,
   setTaskCompleted,
+  skipOccurrence,
   updateSubtask,
   type ListRow,
   type SubtaskRow,
@@ -30,6 +35,8 @@ import {
 import { cn } from "@/lib/utils";
 
 import { ConfirmDialog } from "./ConfirmDialog";
+import { HistoryDialog } from "./HistoryDialog";
+import { useRepeatLabel } from "./RepeatFields";
 import { SubtaskDialog } from "./SubtaskDialog";
 import { TaskDialog, importanceChip } from "./TaskDialog";
 
@@ -42,8 +49,11 @@ export function TaskCard({ task, lists }: { task: TaskWithSubtasks; lists: ListR
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editingSubtask, setEditingSubtask] = useState<SubtaskRow | null>(null);
   const [newSubtask, setNewSubtask] = useState("");
+  const [showHistory, setShowHistory] = useState(false);
+  const repeatLabel = useRepeatLabel();
 
   const toggle = useTodoMutation(setTaskCompleted);
+  const skip = useTodoMutation(skipOccurrence);
   const remove = useTodoMutation(deleteTask);
   const addSubtask = useTodoMutation(createSubtask, () => setNewSubtask(""));
   const toggleSubtask = useTodoMutation(updateSubtask);
@@ -54,6 +64,8 @@ export function TaskCard({ task, lists }: { task: TaskWithSubtasks; lists: ListR
   const doneCount = task.subtasks.filter((s) => s.done).length;
   const remaining = task.deadline_date ? daysLeft(task.deadline_date) : null;
   const panelId = `task-panel-${task.id}`;
+  const series = task.task_series;
+  const canSkip = !task.completed && series !== null && nextAfter(series, task) !== null;
 
   function submitSubtask(e: FormEvent) {
     e.preventDefault();
@@ -78,7 +90,7 @@ export function TaskCard({ task, lists }: { task: TaskWithSubtasks; lists: ListR
           aria-checked={task.completed}
           aria-label={t(task.completed ? "task.markOpen" : "task.markDone", { title: task.title })}
           disabled={toggle.isPending}
-          onClick={() => toggle.mutate({ id: task.id, completed: !task.completed })}
+          onClick={() => toggle.mutate({ task, completed: !task.completed })}
           className="flex size-14 shrink-0 cursor-pointer items-center justify-center rounded-2xl focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden"
         >
           <span
@@ -144,6 +156,12 @@ export function TaskCard({ task, lists }: { task: TaskWithSubtasks; lists: ListR
                 >
                   <CalendarDays className="size-3.5" />
                   {formatDeadline(task.deadline_date, task.deadline_time)}
+                </span>
+              ) : null}
+              {series?.active ? (
+                <span className={cn(chip, "bg-(--lc-soft) text-(color:--lc-ink)")}>
+                  <Repeat className="size-3.5" />
+                  {repeatLabel(series)}
                 </span>
               ) : null}
               {duration !== null ? (
@@ -292,6 +310,30 @@ export function TaskCard({ task, lists }: { task: TaskWithSubtasks; lists: ListR
             </form>
           </section>
 
+          {series ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!canSkip || skip.isPending}
+                className="h-12 rounded-full bg-card text-base"
+                onClick={() => skip.mutate(task)}
+              >
+                <SkipForward />
+                {t("repeat.skip")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-12 rounded-full bg-card text-base"
+                onClick={() => setShowHistory(true)}
+              >
+                <History />
+                {t("repeat.history")}
+              </Button>
+            </div>
+          ) : null}
+
           <div className="grid grid-cols-2 gap-2">
             <Button
               type="button"
@@ -322,6 +364,14 @@ export function TaskCard({ task, lists }: { task: TaskWithSubtasks; lists: ListR
         defaultListId={task.list_id}
         task={task}
       />
+      {series ? (
+        <HistoryDialog
+          seriesId={series.id}
+          title={task.title}
+          open={showHistory}
+          onOpenChange={setShowHistory}
+        />
+      ) : null}
       <SubtaskDialog subtask={editingSubtask} task={task} onClose={() => setEditingSubtask(null)} />
       <ConfirmDialog
         open={confirmDelete}

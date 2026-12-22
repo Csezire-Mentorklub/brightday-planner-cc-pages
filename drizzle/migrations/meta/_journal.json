@@ -8,6 +8,13 @@
       "when": 1797892479713,
       "tag": "0000_create_todo_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797974093380,
+      "tag": "0001_recurring_tasks_and_reminders",
+      "breakpoints": true
     }
   ]
 }

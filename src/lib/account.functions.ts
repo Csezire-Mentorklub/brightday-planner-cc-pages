@@ -16,6 +16,16 @@ export const deleteAccount = createServerFn({ method: "POST" })
       throw new Error("Could not delete account data");
     }
 
+    // Repeat rules go with their last task; remove any that are left, with their history.
+    const { error: seriesError } = await context.supabase
+      .from("task_series")
+      .delete()
+      .eq("user_id", context.userId);
+    if (seriesError) {
+      console.error("deleteAccount: removing repeat rules failed", seriesError);
+      throw new Error("Could not delete account data");
+    }
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.auth.admin.deleteUser(context.userId);
     if (error) {

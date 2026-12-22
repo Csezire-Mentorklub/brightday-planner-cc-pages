@@ -75,6 +75,14 @@ export function translate(
   return text;
 }
 
+/** The name of a weekday (0 = Sunday ... 6 = Saturday). */
+export function weekdayNameWith(locale: string, day: number, style: "short" | "long"): string {
+  // 2024-01-07 was a Sunday.
+  return new Intl.DateTimeFormat(locale, { weekday: style, timeZone: "UTC" }).format(
+    new Date(Date.UTC(2024, 0, 7 + day)),
+  );
+}
+
 /** The locale used for dates and times: follows the chosen language. */
 function localeFor(lang: Lang): string {
   if (lang === "hu") return "hu-HU";
@@ -124,6 +132,17 @@ export function useI18n() {
         return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(
           new Date(y, mo - 1, d),
         );
+      },
+      weekdayName(day: number, style: "short" | "long" = "short") {
+        return weekdayNameWith(locale, day, style);
+      },
+      /** A full hour of the day, such as "07:00". */
+      formatHour(hour: number) {
+        return new Intl.DateTimeFormat(locale, {
+          hour: "2-digit",
+          minute: "2-digit",
+          timeZone: "UTC",
+        }).format(new Date(Date.UTC(2024, 0, 1, hour)));
       },
       formatDuration(minutes: number) {
         return formatDurationWith(lang, minutes);

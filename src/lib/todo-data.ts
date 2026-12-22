@@ -1,13 +1,20 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
-import type { Tables, TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
+import type { Json, Tables, TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
+
+import { nextAfter } from "./recurrence";
 
 export type ListRow = Tables<"lists">;
 export type TaskRow = Tables<"tasks">;
 export type SubtaskRow = Tables<"subtasks">;
-export type TaskWithSubtasks = TaskRow & { subtasks: SubtaskRow[] };
-export type OpenTaskSummary = Pick<TaskRow, "id" | "list_id" | "deadline_date" | "deadline_time">;
+export type SeriesRow = Tables<"task_series">;
+export type OccurrenceRow = Pick<Tables<"task_occurrences">, "id" | "due_date" | "status">;
+export type TaskWithSubtasks = TaskRow & { subtasks: SubtaskRow[]; task_series: SeriesRow | null };
+export type OpenTaskSummary = Pick<
+  TaskRow,
+  "id" | "list_id" | "title" | "deadline_date" | "deadline_time"
+>;
 
 const PAGE = 1000;
 
@@ -40,7 +47,7 @@ export const openTasksQuery = queryOptions({
     fetchAll<OpenTaskSummary>((from, to) =>
       supabase
         .from("tasks")
-        .select("id, list_id, deadline_date, deadline_time")
+        .select("id, list_id, title, deadline_date, deadline_time")
         .eq("completed", false)
         .order("id")
         .range(from, to),
@@ -54,7 +61,7 @@ export const listTasksQuery = (listId: string) =>
       const tasks = await fetchAll<TaskWithSubtasks>((from, to) =>
         supabase
           .from("tasks")
-          .select("*, subtasks(*)")
+          .select("*, subtasks(*), task_series(*)")
           .eq("list_id", listId)
           .order("id")
           .range(from, to),
@@ -73,12 +80,31 @@ export const profileQuery = queryOptions({
   queryFn: async () => {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, plan, language, last_list_id")
+      .select(
+        "id, plan, language, last_list_id, time_zone, digest_enabled, digest_hour, notifications_seen_at",
+      )
       .maybeSingle();
     if (error) throw error;
     return data;
   },
 });
+
+/** Completed, skipped and missed occurrences of a repeating task, newest first. */
+export const seriesHistoryQuery = (seriesId: string) =>
+  queryOptions({
+    queryKey: ["todo", "history", seriesId],
+    queryFn: async (): Promise<OccurrenceRow[]> => {
+      const { data, error } = await supabase
+        .from("task_occurrences")
+        .select("id, due_date, status")
+        .eq("series_id", seriesId)
+        .order("due_date", { ascending: false })
+        .order("id")
+        .limit(200);
+      if (error) throw error;
+      return data;
+    },
+  });
 
 function check({ error }: { error: unknown }) {
   if (error) throw error;
@@ -114,27 +140,138 @@ export type TaskInput = Pick<
   | "type"
 >;
 
-export async function createTask(input: TaskInput) {
-  check(await supabase.from("tasks").insert(input));
+export type SeriesInput = Pick<
+  TablesInsert<"task_series">,
+  "frequency" | "interval_days" | "weekdays" | "month_day" | "end_date" | "missed_policy"
+>;
+
+/** "this": only this occurrence changes; "all": this and all future ones. */
+export type EditScope = "this" | "all";
+
+const TASK_FIELDS = [
+  "title",
+  "list_id",
+  "importance",
+  "deadline_date",
+  "deadline_time",
+  "duration_minutes",
+  "notes",
+  "type",
+] as const;
+
+function sameValue(key: (typeof TASK_FIELDS)[number], a: unknown, b: unknown): boolean {
+  if (key === "deadline_time" && typeof a === "string" && typeof b === "string") {
+    return a.slice(0, 5) === b.slice(0, 5);
+  }
+  return (a ?? null) === (b ?? null);
+}
+
+/** The task fields an edit would change, with their new values. */
+export function changedTaskFields(task: TaskRow, input: TaskInput): Record<string, Json> {
+  const changed: Record<string, Json> = {};
+  for (const key of TASK_FIELDS) {
+    if (!sameValue(key, task[key], input[key])) changed[key] = input[key] ?? null;
+  }
+  return changed;
+}
+
+async function insertSeries(repeat: SeriesInput): Promise<string> {
+  const { data, error } = await supabase.from("task_series").insert(repeat).select("id").single();
+  if (error) throw error;
+  return data.id;
+}
+
+export async function createTask(input: { task: TaskInput; repeat: SeriesInput | null }) {
+  const series_id = input.repeat ? await insertSeries(input.repeat) : null;
+  check(await supabase.from("tasks").insert({ ...input.task, series_id }));
   // Remember the list for the next quick add; not worth failing the save over.
   const { data } = await supabase.auth.getUser();
   if (data.user) {
-    await supabase.from("profiles").update({ last_list_id: input.list_id }).eq("id", data.user.id);
+    await supabase
+      .from("profiles")
+      .update({ last_list_id: input.task.list_id })
+      .eq("id", data.user.id);
   }
 }
-export async function updateTask(input: { id: string; patch: TablesUpdate<"tasks"> }) {
-  check(await supabase.from("tasks").update(input.patch).eq("id", input.id));
+
+export async function updateTask(input: {
+  task: TaskWithSubtasks;
+  patch: TaskInput;
+  repeat: SeriesInput | null;
+  scope: EditScope | null;
+}) {
+  const { task, repeat, scope } = input;
+  const patch: TablesUpdate<"tasks"> = { ...input.patch };
+  const series = task.task_series;
+
+  if (repeat) {
+    if (series) {
+      check(await supabase.from("task_series").update({ ...repeat, active: true }).eq("id", series.id));
+    } else {
+      patch.series_id = await insertSeries(repeat);
+    }
+  } else if (series?.active) {
+    check(await supabase.from("task_series").update({ active: false }).eq("id", series.id));
+  }
+
+  if (!repeat) {
+    patch.series_base = null;
+  } else if (scope === "this") {
+    // Keep the usual values so the next occurrence goes back to them.
+    if (task.series_base === null) {
+      const usual: Record<string, Json> = {};
+      for (const key of TASK_FIELDS) usual[key] = task[key];
+      patch.series_base = usual;
+    }
+  } else if (scope === "all" && task.series_base !== null && typeof task.series_base === "object") {
+    patch.series_base = { ...task.series_base, ...changedTaskFields(task, input.patch) };
+  }
+
+  check(await supabase.from("tasks").update(patch).eq("id", task.id));
 }
-export async function setTaskCompleted(input: { id: string; completed: boolean }) {
+
+async function advance(task: TaskWithSubtasks, outcome: "completed" | "skipped", next: string | null) {
+  if (!task.deadline_date) return;
+  check(
+    await supabase.rpc("advance_recurring_task", {
+      p_task_id: task.id,
+      p_outcome: outcome,
+      p_dates: [task.deadline_date],
+      // The generated type has no null here, but "no next occurrence" is a valid value.
+      p_next_date: next as string,
+    }),
+  );
+}
+
+export async function setTaskCompleted(input: { task: TaskWithSubtasks; completed: boolean }) {
+  const { task, completed } = input;
+  if (completed && task.task_series && task.deadline_date) {
+    // Records the occurrence and creates the next one, with its subtasks unchecked.
+    await advance(task, "completed", nextAfter(task.task_series, task));
+    return;
+  }
   check(
     await supabase
       .from("tasks")
-      .update({
-        completed: input.completed,
-        completed_at: input.completed ? new Date().toISOString() : null,
-      })
-      .eq("id", input.id),
+      .update({ completed, completed_at: completed ? new Date().toISOString() : null })
+      .eq("id", task.id),
   );
+  if (!completed && task.series_id) {
+    check(
+      await supabase
+        .from("task_occurrences")
+        .delete()
+        .eq("task_id", task.id)
+        .eq("status", "completed"),
+    );
+  }
+}
+
+/** Records this occurrence as skipped and moves the task on to the next one. */
+export async function skipOccurrence(task: TaskWithSubtasks) {
+  const next = task.task_series ? nextAfter(task.task_series, task) : null;
+  if (!next) throw new Error("No next occurrence to skip to");
+  await advance(task, "skipped", next);
 }
 export async function deleteTask(id: string) {
   check(await supabase.from("tasks").delete().eq("id", id));
@@ -149,6 +286,17 @@ export async function updateSubtask(input: { id: string; patch: TablesUpdate<"su
 }
 export async function deleteSubtask(id: string) {
   check(await supabase.from("subtasks").delete().eq("id", id));
+}
+
+export async function updateProfile(
+  patch: Pick<
+    TablesUpdate<"profiles">,
+    "time_zone" | "digest_enabled" | "digest_hour" | "notifications_seen_at"
+  >,
+) {
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return;
+  check(await supabase.from("profiles").update(patch).eq("id", data.user.id));
 }
 
 export async function saveLanguage(language: "hu" | "en") {

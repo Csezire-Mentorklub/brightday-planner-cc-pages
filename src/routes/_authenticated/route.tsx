@@ -1,12 +1,15 @@
 import { createFileRoute, Link, Outlet, redirect } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
-import { Settings } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { Bell, Settings } from "lucide-react";
 
 import { LogoMark } from "@/components/todo/Logo";
 import { hasStoredLang, setLang, useI18n } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
-import { profileQuery } from "@/lib/todo-data";
+import { buildNotices, countUnread } from "@/lib/notifications";
+import { clockOf } from "@/lib/recurrence";
+import { rollMissed } from "@/lib/recurrence-sync";
+import { openTasksQuery, profileQuery, updateProfile } from "@/lib/todo-data";
 
 // Everything under this folder needs a signed-in user. The session lives in the
 // browser, so this part of the app is not rendered on the server.
@@ -20,9 +23,72 @@ export const Route = createFileRoute("/_authenticated")({
   component: AppLayout,
 });
 
-function AppLayout() {
+/** The bell in the header, with a badge counting unread notifications. */
+function NotificationBell() {
   const { t } = useI18n();
   const { data: profile } = useQuery(profileQuery);
+  const { data: openTasks } = useQuery(openTasksQuery);
+  // Deadlines pass while the page stays open: look again every minute.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const unread =
+    profile && openTasks
+      ? countUnread(buildNotices(openTasks, now), profile.notifications_seen_at)
+      : 0;
+
+  return (
+    <Link
+      to="/notifications"
+      aria-label={unread > 0 ? t("notif.bellUnread", { count: unread }) : t("notif.bell")}
+      className="relative flex size-12 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+    >
+      <Bell className="size-6" />
+      {unread > 0 ? (
+        <span
+          aria-hidden
+          className="absolute top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-xs font-bold text-destructive-foreground"
+        >
+          {unread > 99 ? "99+" : unread}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+function AppLayout() {
+  const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const { data: profile } = useQuery(profileQuery);
+
+  // Repeating tasks set to "skip to the next one": move past missed occurrences.
+  useEffect(() => {
+    function sync() {
+      rollMissed(supabase, clockOf())
+        .then((moved) => {
+          if (moved > 0) void queryClient.invalidateQueries({ queryKey: ["todo"] });
+        })
+        .catch((error: unknown) => console.error(error));
+    }
+    function onVisible() {
+      if (document.visibilityState === "visible") sync();
+    }
+    sync();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [queryClient]);
+
+  // Remember the device's time zone for the daily email until the user picks one.
+  const needsTimeZone = profile ? profile.time_zone === null : false;
+  useEffect(() => {
+    if (!needsTimeZone) return;
+    updateProfile({ time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+      .then(() => queryClient.invalidateQueries({ queryKey: profileQuery.queryKey }))
+      .catch((error: unknown) => console.error(error));
+  }, [needsTimeZone, queryClient]);
 
   // On a new device, start in the language saved with the account.
   useEffect(() => {
@@ -42,13 +108,16 @@ function AppLayout() {
             <LogoMark />
             {t("app.name")}
           </Link>
-          <Link
-            to="/settings"
-            aria-label={t("common.settings")}
-            className="flex size-12 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
-          >
-            <Settings className="size-6" />
-          </Link>
+          <div className="flex items-center">
+            <NotificationBell />
+            <Link
+              to="/settings"
+              aria-label={t("common.settings")}
+              className="flex size-12 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <Settings className="size-6" />
+            </Link>
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 pt-5 pb-28">

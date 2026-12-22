@@ -24,10 +24,14 @@ import { useTodoMutation } from "@/hooks/use-todo-mutation";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { colorClass, iconFor } from "@/lib/list-style";
 import { durationFromSubtasks, effectiveDuration, type Importance } from "@/lib/ranking";
+import { clockOf, dayOfMonth, weekdayOf } from "@/lib/recurrence";
 import {
+  changedTaskFields,
   createTask,
   updateTask,
+  type EditScope,
   type ListRow,
+  type SeriesInput,
   type TaskInput,
   type TaskWithSubtasks,
 } from "@/lib/todo-data";
@@ -35,6 +39,7 @@ import { cn } from "@/lib/utils";
 
 import { DeadlineFields, DurationField, fieldClass } from "./fields";
 import { dialogClass } from "./ListDialog";
+import { RepeatFields, type RepeatValue } from "./RepeatFields";
 
 interface Props {
   open: boolean;
@@ -94,6 +99,16 @@ function TaskForm({
   const [notes, setNotes] = useState(task?.notes ?? "");
   const [study, setStudy] = useState(task?.type === "study");
   const [showDetails, setShowDetails] = useState(Boolean(task));
+  const series = task?.task_series?.active ? task.task_series : null;
+  const [repeat, setRepeat] = useState<RepeatValue>({
+    frequency: series?.frequency ?? "none",
+    weekdays: series?.weekdays ?? [],
+    intervalDays: series?.interval_days ?? 2,
+    endDate: series?.end_date ?? null,
+    missedPolicy: series?.missed_policy ?? "stay",
+  });
+  // Editing a repeating task: ask whether the change is for this occurrence or all future ones.
+  const [askScope, setAskScope] = useState(false);
 
   const create = useTodoMutation(createTask, onDone);
   const update = useTodoMutation(updateTask, onDone);
@@ -102,22 +117,61 @@ function TaskForm({
   const list = lists.find((l) => l.id === listId);
   const computed = task && durationFromSubtasks(task) ? effectiveDuration(task) : null;
 
-  function submit(e: FormEvent) {
-    e.preventDefault();
+  function save(scope: EditScope | null) {
     const trimmed = title.trim();
     if (!trimmed || !listId) return;
+    const repeating = repeat.frequency !== "none";
+    // A repeating task needs a date to repeat from.
+    const day = date ?? (repeating ? clockOf().today : null);
     const input: TaskInput = {
       title: trimmed,
       list_id: listId,
       importance,
-      deadline_date: date,
-      deadline_time: date ? time : null,
+      deadline_date: day,
+      deadline_time: day ? time : null,
       duration_minutes: duration,
       notes: notes.trim(),
       type: study ? "study" : "normal",
     };
-    if (task) update.mutate({ id: task.id, patch: input });
-    else create.mutate(input);
+    const rule: SeriesInput | null =
+      repeating && day
+        ? {
+            frequency: repeat.frequency,
+            interval_days:
+              repeat.frequency === "custom"
+                ? Math.min(3650, Math.max(1, Math.round(repeat.intervalDays) || 1))
+                : 1,
+            weekdays:
+              repeat.frequency === "weekly"
+                ? repeat.weekdays.length > 0
+                  ? repeat.weekdays
+                  : [weekdayOf(day)]
+                : [],
+            month_day:
+              repeat.frequency === "monthly"
+                ? scope === "this" && series?.month_day
+                  ? series.month_day
+                  : dayOfMonth(day)
+                : null,
+            end_date: repeat.endDate,
+            missed_policy: repeat.missedPolicy,
+          }
+        : null;
+
+    if (!task) {
+      create.mutate({ task: input, repeat: rule });
+      return;
+    }
+    if (!scope && series && rule && Object.keys(changedTaskFields(task, input)).length > 0) {
+      setAskScope(true);
+      return;
+    }
+    update.mutate({ task, patch: input, repeat: rule, scope });
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    save(null);
   }
 
   return (
@@ -208,6 +262,8 @@ function TaskForm({
             }}
           />
 
+          <RepeatFields value={repeat} onChange={setRepeat} hasDate={date !== null} />
+
           {computed !== null ? (
             <div>
               <p className="mb-1.5 text-sm font-semibold">{t("task.duration")}</p>
@@ -245,23 +301,62 @@ function TaskForm({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          className="h-12 rounded-full text-base"
-          onClick={onDone}
+      {askScope ? (
+        <div
+          role="group"
+          aria-labelledby="task-scope-title"
+          className="space-y-3 rounded-2xl bg-(--lc-soft) p-4"
         >
-          {t("common.cancel")}
-        </Button>
-        <Button
-          type="submit"
-          disabled={pending || !title.trim() || !listId}
-          className="h-12 rounded-full bg-(--lc) text-base text-(color:--lc-on) hover:bg-(--lc)/90"
-        >
-          {t("common.save")}
-        </Button>
-      </div>
+          <div>
+            <p id="task-scope-title" className="text-lg font-bold text-(color:--lc-ink)">
+              {t("repeat.scopeTitle")}
+            </p>
+            <p className="text-sm text-muted-foreground">{t("repeat.scopeHelp")}</p>
+          </div>
+          <Button
+            type="button"
+            disabled={pending}
+            onClick={() => save("this")}
+            className="h-12 w-full rounded-full bg-(--lc) text-base text-(color:--lc-on) hover:bg-(--lc)/90"
+          >
+            {t("repeat.scopeThis")}
+          </Button>
+          <Button
+            type="button"
+            disabled={pending}
+            onClick={() => save("all")}
+            className="h-12 w-full rounded-full bg-(--lc) text-base text-(color:--lc-on) hover:bg-(--lc)/90"
+          >
+            {t("repeat.scopeAll")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-12 w-full rounded-full bg-card text-base"
+            onClick={() => setAskScope(false)}
+          >
+            {t("common.cancel")}
+          </Button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-12 rounded-full text-base"
+            onClick={onDone}
+          >
+            {t("common.cancel")}
+          </Button>
+          <Button
+            type="submit"
+            disabled={pending || !title.trim() || !listId}
+            className="h-12 rounded-full bg-(--lc) text-base text-(color:--lc-on) hover:bg-(--lc)/90"
+          >
+            {t("common.save")}
+          </Button>
+        </div>
+      )}
     </form>
   );
 }

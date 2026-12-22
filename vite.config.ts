@@ -7,9 +7,23 @@
 // the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+import path from "node:path";
+
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
+const entities = path.resolve(process.cwd(), "node_modules/entities");
+
 export default defineConfig({
+  vite: {
+    resolve: {
+      // The email renderer needs this exact copy of "entities"; match the root name exactly.
+      alias: [
+        { find: "entities/lib/decode.js", replacement: path.join(entities, "lib/decode.js") },
+        { find: "entities/lib/encode.js", replacement: path.join(entities, "lib/encode.js") },
+        { find: /^entities$/, replacement: entities },
+      ],
+    },
+  },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
