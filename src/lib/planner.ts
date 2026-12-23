@@ -339,6 +339,32 @@ export interface Conflict<B, E> {
   suggestion: Interval | null;
 }
 
+/** The earliest free slot of a length, before the deadline when possible. */
+export function findFreeSlot(input: {
+  minutes: number;
+  deadline: number | null;
+  /** Other planned blocks: they are busy and count towards the daily maximum. */
+  blocks: ReadonlyArray<Interval>;
+  events: ReadonlyArray<Interval>;
+  availability: Availability;
+  dailyMaxMinutes: number;
+  now: Date;
+}): Interval | null {
+  const now = input.now.getTime();
+  const s: State = {
+    busy: [...input.events, ...input.blocks].map(({ start, end }) => ({ start, end })),
+    load: plannedMinutesByDay(input.blocks),
+    availability: input.availability,
+    dailyMax: input.dailyMaxMinutes,
+    now,
+  };
+  return (
+    (input.deadline !== null && input.deadline > now
+      ? placeWhole(input.minutes, input.deadline, s)
+      : null) ?? placeWhole(input.minutes, null, s)
+  );
+}
+
 /** Planned blocks that a calendar event now overlaps, each with a new slot to move to. */
 export function findConflicts<B extends PlanBlock, E extends Interval>(input: {
   blocks: ReadonlyArray<B>;
@@ -354,19 +380,15 @@ export function findConflicts<B extends PlanBlock, E extends Interval>(input: {
     if (block.end <= now) continue;
     const event = input.events.find((e) => overlaps(e, block));
     if (!event) continue;
-    const others = input.blocks.filter((b) => b.id !== block.id);
-    const s: State = {
-      busy: [...input.events, ...others].map(({ start, end }) => ({ start, end })),
-      load: plannedMinutesByDay(others),
+    const suggestion = findFreeSlot({
+      minutes: minutesOf(block),
+      deadline: input.deadlineOf(block),
+      blocks: input.blocks.filter((b) => b.id !== block.id),
+      events: input.events,
       availability: input.availability,
-      dailyMax: input.dailyMaxMinutes,
-      now,
-    };
-    const minutes = minutesOf(block);
-    const deadline = input.deadlineOf(block);
-    const suggestion =
-      (deadline !== null && deadline > now ? placeWhole(minutes, deadline, s) : null) ??
-      placeWhole(minutes, null, s);
+      dailyMaxMinutes: input.dailyMaxMinutes,
+      now: input.now,
+    });
     conflicts.push({ block, event, suggestion });
   }
   return conflicts;

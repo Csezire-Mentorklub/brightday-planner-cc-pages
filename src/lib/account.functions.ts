@@ -38,6 +38,11 @@ export const deleteAccount = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error: connectionsError } = await supabaseAdmin.from("app_user_connections").delete().eq("user_id", context.userId);
     if (connectionsError) throw new Error("Could not delete account data");
+    const { error: channelsError } = await supabaseAdmin
+      .from("google_calendar_channels")
+      .delete()
+      .eq("user_id", context.userId);
+    if (channelsError) throw new Error("Could not delete account data");
     const { error } = await supabaseAdmin.auth.admin.deleteUser(context.userId);
     if (error) {
       console.error("deleteAccount: removing user failed", error);

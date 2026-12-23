@@ -378,18 +378,28 @@ export const planTasksQuery = queryOptions({
 
 export type BlockInput = Pick<
   TablesInsert<"time_blocks">,
-  "task_id" | "subtask_id" | "start_at" | "end_at"
+  "task_id" | "subtask_id" | "start_at" | "end_at" | "google_conflict_at"
 >;
 
 export async function createBlocks(blocks: BlockInput[]) {
   if (blocks.length === 0) return;
   check(await supabase.from("time_blocks").insert(blocks));
 }
-export async function moveBlock(input: { id: string; start_at: string; end_at: string }) {
+export async function moveBlock(input: {
+  id: string;
+  start_at: string;
+  end_at: string;
+  /** When the new time knowingly overlaps a Google Calendar event; null when it does not. */
+  google_conflict_at: string | null;
+}) {
   check(
     await supabase
       .from("time_blocks")
-      .update({ start_at: input.start_at, end_at: input.end_at })
+      .update({
+        start_at: input.start_at,
+        end_at: input.end_at,
+        google_conflict_at: input.google_conflict_at,
+      })
       .eq("id", input.id),
   );
 }

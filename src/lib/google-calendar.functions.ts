@@ -15,9 +15,11 @@ import {
   GOOGLE_CALENDAR_SCOPES,
   googleCalendarEvents,
   googleCalendarState,
+  pushAddress,
+  startGoogleWatch,
 } from "@/lib/google-calendar.server";
 
-/** Starts the Google consent for the signed-in user (read-only calendar access). */
+/** Starts the Google consent for the signed-in user (read-only access to events). */
 export const startGoogleCalendarConnect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -59,6 +61,14 @@ export const completeGoogleCalendarConnection = createServerFn({ method: "POST" 
       throw new Error("OAuth completion returned the wrong connector");
     }
     await saveConnectionKeyForUser(context.userId, connectorId, connectionAPIKey);
+    // Ask Google to tell us about calendar changes. If this fails the connection
+    // still works; the daily job creates the channel later.
+    try {
+      const request = getRequest();
+      if (request) await startGoogleWatch(context.userId, connectionAPIKey, pushAddress(request));
+    } catch (error) {
+      console.error("Google Calendar: creating the push channel failed", error);
+    }
     return { ok: true };
   });
 
@@ -80,7 +90,9 @@ export const getGoogleCalendarEvents = createServerFn({ method: "GET" })
       })
       .parse(input),
   )
-  .handler(async ({ data, context }) => googleCalendarEvents(context.userId, data.from, data.to));
+  .handler(async ({ data, context }) =>
+    googleCalendarEvents(context.supabase, context.userId, data.from, data.to),
+  );
 
 export const disconnectGoogleCalendar = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

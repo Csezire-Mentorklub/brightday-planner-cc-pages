@@ -1,6 +1,6 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
 import { useI18n } from "@/i18n";
@@ -19,18 +19,62 @@ export function useGoogleStatus() {
     queryKey: ["google", "status"],
     queryFn: () => fetchStatus(),
     staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
+}
+
+/** Events are kept in memory only, and count as fresh for five minutes. */
+const FRESH_MS = 5 * 60_000;
+
+// Google is asked only when a range is opened that is not in memory (or is older than
+// five minutes), or when the user acts. No timer, no refetch on focus or reconnect.
+function useEventsOptions() {
+  const fetchEvents = useServerFn(getGoogleCalendarEvents);
+  const queryClient = useQueryClient();
+  return useCallback(
+    (fromIso: string, toIso: string) =>
+      queryOptions({
+        queryKey: ["google", "events", fromIso, toIso],
+        queryFn: async () => {
+          const result = await fetchEvents({ data: { from: fromIso, to: toIso } });
+          // Every fetch also re-checks the planned blocks in that range on the server.
+          if (result.flagsChanged) {
+            void queryClient.invalidateQueries({ queryKey: ["todo", "blocks"] });
+          }
+          if (result.state === "reconnect") {
+            void queryClient.invalidateQueries({ queryKey: ["google", "status"] });
+          }
+          return result;
+        },
+        staleTime: FRESH_MS,
+        gcTime: FRESH_MS,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+        refetchInterval: false,
+        retry: false,
+      }),
+    [fetchEvents, queryClient],
+  );
 }
 
 /** The user's Google Calendar events between two moments (empty when not connected). */
 export function useGoogleEvents(fromIso: string, toIso: string) {
-  const fetchEvents = useServerFn(getGoogleCalendarEvents);
-  return useQuery({
-    queryKey: ["google", "events", fromIso, toIso],
-    queryFn: () => fetchEvents({ data: { from: fromIso, to: toIso } }),
-    staleTime: 60_000,
-    refetchInterval: 60_000,
-  });
+  const options = useEventsOptions();
+  return useQuery(options(fromIso, toIso));
+}
+
+/**
+ * Fetches a range again right now, for a check before saving or a new plan. Repeated
+ * calls for the same range while one is running share that one request.
+ */
+export function useFreshGoogleEvents() {
+  const options = useEventsOptions();
+  const queryClient = useQueryClient();
+  return useCallback(
+    (fromIso: string, toIso: string) =>
+      queryClient.fetchQuery({ ...options(fromIso, toIso), staleTime: 0 }),
+    [options, queryClient],
+  );
 }
 
 class PopupClosed extends Error {}

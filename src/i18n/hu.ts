@@ -201,9 +201,10 @@ export const hu: Dictionary = {
   "notif.bell": "Értesítések",
   "notif.bellUnread": "Értesítések, {count} olvasatlan",
   "notif.emptyTitle": "Mindennel képben vagy",
-  "notif.emptyText": "Itt jelennek meg a lejárt, valamint a ma és holnap esedékes feladatok.",
+  "notif.emptyText": "Itt jelennek meg a lejárt, a ma és holnap esedékes feladatok, valamint a naptárütközések.",
   "notif.overdue": "Lejárt",
   "notif.upcoming": "Hamarosan esedékes",
+  "notif.conflict": "Ütközik egy Google Naptár-eseménnyel",
   "notif.new": "Új",
 
   "settings.reminders": "Emlékeztetők",
@@ -241,6 +242,8 @@ export const hu: Dictionary = {
   "cal.connectHint": "Kapcsold össze a Google Naptárat a beállításokban, hogy itt lásd az eseményeidet.",
   "cal.googleReconnect": "A Google Naptár-hozzáférésedet meg kell újítani.",
   "cal.googleError": "A Google Naptár eseményeit most nem sikerült betölteni.",
+  "cal.googleBusy": "A Google Naptár most túlterhelt. Próbáld újra egy perc múlva.",
+  "cal.refresh": "Google Naptár frissítése",
   "cal.openSettings": "Beállítások megnyitása",
   "cal.blockTitle": "Betervezett idő",
   "cal.blockDate": "Dátum",
@@ -270,8 +273,21 @@ export const hu: Dictionary = {
   "plan.suggested": "Javaslat: {title}, {time}",
 
   "conflict.title": "Ütközik egy Google Naptár-eseménnyel",
-  "conflict.text": "„{task}” ({time}) most ütközik ezzel: „{event}”.",
-  "conflict.move": "Áthelyezés ide: {time}",
+  "conflict.flagged": "„{task}” ({time}) ütközik egy Google Naptár-eseménnyel.",
+  "conflict.find": "Szabad időpont keresése",
+  "conflict.gone": "Már nincs ütközés.",
+  "clash.title": "Ez az időpont foglalt",
+  "clash.text": "„{task}” ({time}) ütközik ezekkel:",
+  "clash.useSuggested": "Szabad időpont használata: {time}",
+  "clash.other": "Másik időpont választása",
+  "clash.anyway": "Mentés így is",
+  "clash.keep": "Marad ez az időpont",
+  "clash.googleEvent": "Google Naptár: {title}",
+  "check.failed": "A Google Naptárral való ütközésvizsgálatot nem sikerült elvégezni.",
+  "check.busy":
+    "A Google Naptár most túlterhelt, ezért az ütközésvizsgálatot nem sikerült elvégezni.",
+  "plan.noGoogle":
+    "A Google Naptárat nem sikerült elérni, ezért ez a terv nem veszi figyelembe az eseményeidet.",
   "conflict.none": "Nincs szabad időpont.",
   "conflict.change": "Időpont módosítása",
 
@@ -284,7 +300,7 @@ export const hu: Dictionary = {
   "settings.hoursInvalid": "A befejezésnek a kezdés után kell lennie.",
   "settings.google": "Google Naptár",
   "settings.googleHelp":
-    "Lásd a Google Naptárad eseményeit a teendőid mellett. Csak olvasás: a Teendők soha nem hoz létre és nem módosít semmit a Google Naptáradban.",
+    "Lásd az elsődleges Google Naptárad eseményeit a teendőid mellett. Csak olvasás: a Teendők soha nem hoz létre és nem módosít semmit a Google Naptáradban.",
   "settings.googleConnect": "Google Naptár összekapcsolása",
   "settings.googleConnected": "Összekapcsolva",
   "settings.googleDisconnect": "Leválasztás",

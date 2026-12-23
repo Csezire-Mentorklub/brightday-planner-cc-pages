@@ -1,24 +1,31 @@
 import { createFileRoute, Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
-import { ChevronLeft, ChevronRight, Sparkles, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, RefreshCw, Sparkles, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
+import { ConflictDialog, type ConflictView } from "@/components/calendar/ConflictDialog";
 import { PlanPanel, type PlanItem, type UnfitItem } from "@/components/calendar/PlanPanel";
 import { SlotDialog, type SlotTarget } from "@/components/calendar/SlotDialog";
 import { TimeGrid, type GridDay, type GridItem } from "@/components/calendar/TimeGrid";
 import { LoadError, LoadingCards } from "@/components/todo/StatusScreens";
 import { Button } from "@/components/ui/button";
-import { useGoogleEvents } from "@/hooks/use-google-calendar";
+import {
+  useFreshGoogleEvents,
+  useGoogleConnect,
+  useGoogleEvents,
+} from "@/hooks/use-google-calendar";
 import { useTodoMutation } from "@/hooks/use-todo-mutation";
 import { useI18n } from "@/i18n";
+import { eventInterval, type GoogleEvent } from "@/lib/google-events";
 import {
   addDaysTo,
   dayKey,
-  findConflicts,
+  findFreeSlot,
   isOverloaded,
   MAX_PLAN_DAYS,
+  minutesOf,
   overlaps,
   parseAvailability,
   plannedMinutesByDay,
@@ -104,6 +111,38 @@ function toBlocks(rows: ReadonlyArray<BlockRow> | undefined): CalBlock[] {
   }));
 }
 
+/** A block or a suggestion about to be saved at a time, checked for overlaps first. */
+interface Candidate extends Interval {
+  key: string;
+  title: string;
+  deadline: number | null;
+  block: CalBlock | null;
+  suggestion: Suggestion | null;
+}
+
+interface Clash {
+  candidate: Candidate;
+  /** Names of the planned tasks and calendar events in the way. */
+  overlapping: string[];
+  /** True when a Google Calendar event is among them. */
+  google: boolean;
+  freeSlot: Interval | null;
+  /** The block already sits at this time: the overlap came later. */
+  existing: boolean;
+}
+
+function localDayStart(date: string): number {
+  return Date.parse(`${date}T00:00:00`);
+}
+
+/** Events as busy times on this device's clock. Kept in memory only. */
+function toEvents(events: ReadonlyArray<GoogleEvent>, untitled: string): CalEvent[] {
+  return events.flatMap((event) => {
+    const slot = eventInterval(event, localDayStart);
+    return slot ? [{ ...slot, id: event.id, title: event.title || untitled }] : [];
+  });
+}
+
 function blockTitle(row: BlockRow): string {
   const task = row.tasks?.title ?? "";
   return row.subtasks ? `${task} · ${row.subtasks.title}` : task;
@@ -168,7 +207,9 @@ function CalendarPage() {
   });
   const upcomingBlocks = useQuery(upcomingBlocksQuery(ahead.from));
   const visibleGoogle = useGoogleEvents(fromIso, toIso);
-  const aheadGoogle = useGoogleEvents(ahead.from, ahead.to);
+  const freshEvents = useFreshGoogleEvents();
+  const queryClient = useQueryClient();
+  const { connect, pending: connecting } = useGoogleConnect();
 
   const availability = useMemo(
     () => parseAvailability(profile?.availability),
@@ -182,41 +223,26 @@ function CalendarPage() {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [moving, setMoving] = useState<Suggestion | null>(null);
   const [editing, setEditing] = useState<CalBlock | null>(null);
+  const [clash, setClash] = useState<Clash | null>(null);
+  const [checking, setChecking] = useState(false);
 
   const accept = useTodoMutation(createBlocks);
-  const move = useTodoMutation(moveBlock, () => setEditing(null));
+  const move = useTodoMutation(moveBlock, () => {
+    setEditing(null);
+    setClash(null);
+  });
   const remove = useTodoMutation(deleteBlock, () => setEditing(null));
-
-  const aheadEvents = useMemo<CalEvent[]>(
-    () =>
-      (aheadGoogle.data?.events ?? [])
-        .map((e) => ({
-          id: e.id,
-          title: e.title || t("cal.busy"),
-          start: Date.parse(e.allDay ? `${e.start}T00:00:00` : e.start),
-          end: Date.parse(e.allDay ? `${e.end}T00:00:00` : e.end),
-        })),
-    [aheadGoogle.data, t],
-  );
 
   const openUpcoming = useMemo(
     () => toBlocks(upcomingBlocks.data).filter((b) => b.row.tasks?.completed === false),
     [upcomingBlocks.data],
   );
 
-  const conflicts = useMemo(
-    () =>
-      findConflicts({
-        blocks: openUpcoming,
-        events: aheadEvents,
-        availability,
-        dailyMaxMinutes: dailyMax,
-        now: new Date(now),
-        deadlineOf: (block) => blockDeadline(block.row),
-      }),
-    [openUpcoming, aheadEvents, availability, dailyMax, now],
+  // Blocks flagged in our own data: by a Google push notification or by any fetch.
+  const flaggedBlocks = openUpcoming.filter(
+    (b) => b.row.google_conflict_at !== null && b.end > now,
   );
-  const flagged = new Set(conflicts.map((c) => c.block.id));
+  const flagged = new Set(flaggedBlocks.map((b) => b.id));
 
   function slotText(slot: Interval): string {
     return `${formatDay(slot.start, "short")}, ${formatClock(slot.start)}–${formatClock(slot.end)}`;
@@ -241,26 +267,179 @@ function CalendarPage() {
     return candidates[0] ?? null;
   }
 
-  function makePlan() {
-    setPlan(
-      suggestPlan({
-        tasks: planTasks,
-        blocks: openUpcoming,
-        events: aheadEvents,
-        availability,
-        dailyMaxMinutes: dailyMax,
-        now: new Date(),
-      }),
-    );
+  async function makePlan() {
+    setChecking(true);
+    try {
+      // "Suggest a plan" always works from freshly fetched events.
+      const google = await freshEvents(ahead.from, ahead.to).catch(() => null);
+      if (google?.state === "busy") toast.warning(t("cal.googleBusy"));
+      else if (!google || google.state === "error" || google.state === "reconnect") {
+        toast.warning(t("plan.noGoogle"));
+      }
+      setPlan(
+        suggestPlan({
+          tasks: planTasks,
+          blocks: openUpcoming,
+          events: google?.state === "connected" ? toEvents(google.events, t("cal.busy")) : [],
+          availability,
+          dailyMaxMinutes: dailyMax,
+          now: new Date(),
+        }),
+      );
+    } finally {
+      setChecking(false);
+    }
   }
 
-  function toRow(s: Suggestion) {
+  /**
+   * Before saving: checks the new times against the other planned blocks and against
+   * Google events fetched right now. A Google problem never stops the save; it only
+   * means the check is incomplete.
+   */
+  async function checkSlots(candidates: ReadonlyArray<Candidate>) {
+    const nowMs = Date.now();
+    const today = startOfDay(nowMs);
+    const firstDay = startOfDay(Math.min(...candidates.map((c) => c.start)));
+    const lastDay = addDaysTo(startOfDay(Math.max(...candidates.map((c) => c.end))), 1);
+    // One request covers the new time and the days a free slot may be offered in.
+    let from = new Date(Math.min(today.getTime(), firstDay.getTime()));
+    let to = new Date(Math.max(addDaysTo(today, MAX_PLAN_DAYS + 1).getTime(), lastDay.getTime()));
+    const wide = to.getTime() - from.getTime() <= 60 * 86_400_000;
+    if (!wide) {
+      from = firstDay;
+      to = lastDay;
+    }
+    const [rows, google] = await Promise.all([
+      queryClient.fetchQuery({
+        ...blocksQuery(from.toISOString(), to.toISOString()),
+        staleTime: 0,
+      }),
+      freshEvents(from.toISOString(), to.toISOString()).catch(() => null),
+    ]);
+    const others = toBlocks(rows).filter((b) => b.row.tasks?.completed === false);
+    const events = google?.state === "connected" ? toEvents(google.events, t("cal.busy")) : [];
+    const failed: "busy" | "failed" | null =
+      google?.state === "busy"
+        ? "busy"
+        : !google || google.state === "error" || google.state === "reconnect"
+          ? "failed"
+          : null;
+
+    const clashes = new Map<string, Clash>();
+    for (const candidate of candidates) {
+      const rest = others.filter((b) => b.id !== candidate.block?.id);
+      const blockHits = rest.filter((b) => overlaps(b, candidate));
+      const eventHits = events.filter((e) => overlaps(e, candidate));
+      if (blockHits.length + eventHits.length === 0) continue;
+      const freeFrom = (from: number) =>
+        findFreeSlot({
+          minutes: minutesOf(candidate),
+          deadline: candidate.deadline,
+          blocks: [...rest, ...candidates.filter((c) => c.key !== candidate.key)],
+          events,
+          availability,
+          dailyMaxMinutes: dailyMax,
+          now: new Date(from),
+        });
+      clashes.set(candidate.key, {
+        candidate,
+        overlapping: [
+          ...blockHits.map((b) => blockTitle(b.row)),
+          ...eventHits.map((e) => t("clash.googleEvent", { title: e.title })),
+        ],
+        google: eventHits.length > 0,
+        // The nearest free time after the one asked for; any earlier one only as a fallback.
+        freeSlot: wide
+          ? (freeFrom(Math.max(nowMs, candidate.start)) ?? freeFrom(nowMs))
+          : null,
+        existing: false,
+      });
+    }
+    return { clashes, failed };
+  }
+
+  async function runCheck(candidates: ReadonlyArray<Candidate>) {
+    setChecking(true);
+    try {
+      const result = await checkSlots(candidates);
+      if (result.failed) toast.warning(t(result.failed === "busy" ? "check.busy" : "check.failed"));
+      return result;
+    } catch (error) {
+      console.error(error);
+      toast.error(t("common.errorGeneric"));
+      return null;
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  function candidateOfBlock(block: CalBlock, slot: Interval): Candidate {
     return {
-      task_id: s.taskId,
-      subtask_id: s.subtaskId,
-      start_at: new Date(s.start).toISOString(),
-      end_at: new Date(s.end).toISOString(),
+      ...slot,
+      key: `b-${block.id}`,
+      title: blockTitle(block.row),
+      deadline: blockDeadline(block.row),
+      block,
+      suggestion: null,
     };
+  }
+
+  function candidateOfSuggestion(suggestion: Suggestion): Candidate {
+    return {
+      start: suggestion.start,
+      end: suggestion.end,
+      key: `s-${suggestion.key}`,
+      title: suggestionTitle(suggestion),
+      deadline: suggestionDeadline(suggestion)?.ms ?? null,
+      block: null,
+      suggestion,
+    };
+  }
+
+  /** Saves a block or an accepted suggestion at a time, with or without the conflict flag. */
+  function saveCandidate(candidate: Candidate, slot: Interval, overlapsGoogle: boolean) {
+    const times = {
+      start_at: new Date(slot.start).toISOString(),
+      end_at: new Date(slot.end).toISOString(),
+      google_conflict_at: overlapsGoogle ? new Date().toISOString() : null,
+    };
+    if (candidate.block) {
+      move.mutate({ id: candidate.block.id, ...times });
+    } else if (candidate.suggestion) {
+      const { suggestion } = candidate;
+      accept.mutate([{ task_id: suggestion.taskId, subtask_id: suggestion.subtaskId, ...times }], {
+        onSuccess: () => {
+          drop([suggestion.key]);
+          setClash(null);
+          toast.success(t("plan.accepted"));
+        },
+      });
+    }
+  }
+
+  /** A moved (or resized) block: checked first, saved straight away when the time is free. */
+  async function saveBlockSlot(block: CalBlock, slot: Interval) {
+    const candidate = candidateOfBlock(block, slot);
+    const result = await runCheck([candidate]);
+    if (!result) return;
+    const found = result.clashes.get(candidate.key);
+    if (found) {
+      setEditing(null);
+      setClash(found);
+    } else {
+      saveCandidate(candidate, slot, false);
+    }
+  }
+
+  /** A flagged block: looks again right now and offers a free slot. */
+  async function resolveFlag(block: CalBlock) {
+    const candidate = candidateOfBlock(block, block);
+    const result = await runCheck([candidate]);
+    if (!result) return;
+    const found = result.clashes.get(candidate.key);
+    if (found) setClash({ ...found, existing: true });
+    else if (!result.failed) toast.success(t("conflict.gone"));
+    void queryClient.invalidateQueries({ queryKey: ["todo", "blocks"] });
   }
 
   function drop(keys: ReadonlyArray<string>) {
@@ -273,13 +452,32 @@ function CalendarPage() {
     });
   }
 
-  function acceptSome(suggestions: ReadonlyArray<Suggestion>) {
-    accept.mutate(suggestions.map(toRow), {
-      onSuccess: () => {
-        drop(suggestions.map((s) => s.key));
-        toast.success(t("plan.accepted"));
-      },
-    });
+  /** Accepted suggestions: the free ones are saved, the first taken one is asked about. */
+  async function acceptSome(suggestions: ReadonlyArray<Suggestion>) {
+    if (suggestions.length === 0) return;
+    const candidates = suggestions.map(candidateOfSuggestion);
+    const result = await runCheck(candidates);
+    if (!result) return;
+    const free = candidates.filter((c) => !result.clashes.has(c.key));
+    if (free.length > 0) {
+      accept.mutate(
+        free.map((c) => ({
+          task_id: c.suggestion?.taskId ?? "",
+          subtask_id: c.suggestion?.subtaskId ?? null,
+          start_at: new Date(c.start).toISOString(),
+          end_at: new Date(c.end).toISOString(),
+          google_conflict_at: null,
+        })),
+        {
+          onSuccess: () => {
+            drop(free.flatMap((c) => (c.suggestion ? [c.suggestion.key] : [])));
+            toast.success(t("plan.accepted"));
+          },
+        },
+      );
+    }
+    const taken = candidates.find((c) => result.clashes.has(c.key));
+    setClash(taken ? (result.clashes.get(taken.key) ?? null) : null);
   }
 
   const planItems: PlanItem[] = (plan?.suggestions ?? []).map((suggestion) => {
@@ -300,6 +498,15 @@ function CalendarPage() {
   const blocks = toBlocks(visibleBlocks.data);
   const load = plannedMinutesByDay(blocks);
   const googleEvents = visibleGoogle.data?.events ?? [];
+  const clashView: ConflictView | null = clash
+    ? {
+        title: clash.candidate.title,
+        time: slotText(clash.candidate),
+        overlapping: clash.overlapping,
+        suggestion: clash.freeSlot ? slotText(clash.freeSlot) : null,
+        existing: clash.existing,
+      }
+    : null;
 
   const gridDays: GridDay[] = days.map((date) => {
     const key = dayKey(date.getTime());
@@ -391,7 +598,7 @@ function CalendarPage() {
         </div>
       </div>
 
-      <div className="mb-4 grid grid-cols-[auto_auto_auto_minmax(0,1fr)] items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <Button
           variant="outline"
           size="icon"
@@ -417,13 +624,29 @@ function CalendarPage() {
         >
           <ChevronRight className="size-5" />
         </Button>
-        <Button disabled={upcomingBlocks.isPending || upcomingBlocks.isError || aheadGoogle.isPending || aheadGoogle.isError || aheadGoogle.data?.state === "error" || aheadGoogle.data?.state === "reconnect"} onClick={makePlan} className="h-11 justify-self-end rounded-full px-4 text-base">
+        {googleState && googleState !== "disconnected" ? (
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={t("cal.refresh")}
+            disabled={visibleGoogle.isFetching}
+            onClick={() => void visibleGoogle.refetch()}
+            className="size-11 rounded-full bg-card"
+          >
+            <RefreshCw className={cn("size-5", visibleGoogle.isFetching && "animate-spin")} />
+          </Button>
+        ) : null}
+        <Button
+          disabled={upcomingBlocks.isPending || upcomingBlocks.isError || checking}
+          onClick={() => void makePlan()}
+          className="ml-auto h-11 rounded-full px-4 text-base"
+        >
           <Sparkles />
           {t("plan.suggest")}
         </Button>
       </div>
 
-      {conflicts.length > 0 ? (
+      {flaggedBlocks.length > 0 ? (
         <section
           role="alert"
           className="mb-4 rounded-3xl border border-destructive/50 bg-destructive/10 p-4"
@@ -433,32 +656,19 @@ function CalendarPage() {
             {t("conflict.title")}
           </h2>
           <ul className="mt-2 space-y-3">
-            {conflicts.map(({ block, event, suggestion }) => (
+            {flaggedBlocks.map((block) => (
               <li key={block.id}>
                 <p className="font-semibold break-words">
-                  {t("conflict.text", {
-                    task: blockTitle(block.row),
-                    time: slotText(block),
-                    event: event.title,
-                  })}
-                  {suggestion ? null : ` ${t("conflict.none")}`}
+                  {t("conflict.flagged", { task: blockTitle(block.row), time: slotText(block) })}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {suggestion ? (
-                    <Button
-                      disabled={move.isPending}
-                      onClick={() =>
-                        move.mutate({
-                          id: block.id,
-                          start_at: new Date(suggestion.start).toISOString(),
-                          end_at: new Date(suggestion.end).toISOString(),
-                        })
-                      }
-                      className="h-11 rounded-full px-4"
-                    >
-                      {t("conflict.move", { time: slotText(suggestion) })}
-                    </Button>
-                  ) : null}
+                  <Button
+                    disabled={checking || move.isPending}
+                    onClick={() => void resolveFlag(block)}
+                    className="h-11 rounded-full px-4"
+                  >
+                    {t("conflict.find")}
+                  </Button>
                   <Button
                     variant="outline"
                     onClick={() => setEditing(block)}
@@ -477,11 +687,11 @@ function CalendarPage() {
         <PlanPanel
           items={planItems}
           unfit={unfitItems}
-          busy={accept.isPending}
-          onAccept={(s) => acceptSome([s])}
+          busy={accept.isPending || checking}
+          onAccept={(s) => void acceptSome([s])}
           onMove={setMoving}
           onReject={(s) => drop([s.key])}
-          onAcceptAll={() => acceptSome(plan.suggestions)}
+          onAcceptAll={() => void acceptSome(plan.suggestions)}
           onDiscard={() => setPlan(null)}
         />
       ) : null}
@@ -511,12 +721,30 @@ function CalendarPage() {
 
       <TimeGrid key={view} days={gridDays} dailyMax={dailyMax} now={now} />
 
-      {googleState === "disconnected" || googleState === "reconnect" ? (
+      {googleState === "disconnected" ? (
         <p className="mt-4 text-sm text-muted-foreground">
-          {t(googleState === "reconnect" ? "cal.googleReconnect" : "cal.connectHint")}{" "}
+          {t("cal.connectHint")}{" "}
           <Link to="/settings" className="font-bold text-primary underline">
             {t("cal.openSettings")}
           </Link>
+        </p>
+      ) : null}
+      {googleState === "reconnect" ? (
+        <div className="mt-4 space-y-2">
+          <p className="text-sm font-semibold text-destructive">{t("cal.googleReconnect")}</p>
+          <Button
+            variant="outline"
+            disabled={connecting}
+            onClick={() => void connect(true)}
+            className="h-11 rounded-full bg-card px-4"
+          >
+            {t("settings.googleReconnect")}
+          </Button>
+        </div>
+      ) : null}
+      {googleState === "busy" ? (
+        <p role="alert" className="mt-4 text-sm font-semibold text-destructive">
+          {t("cal.googleBusy")}
         </p>
       ) : null}
       {googleState === "error" || visibleGoogle.isError ? (
@@ -550,18 +778,33 @@ function CalendarPage() {
       />
       <SlotDialog
         target={editingTarget}
-        busy={move.isPending || remove.isPending}
+        busy={move.isPending || remove.isPending || checking}
         onClose={() => setEditing(null)}
         onSave={(slot) => {
-          if (!editing) return;
-          move.mutate({
-            id: editing.id,
-            start_at: new Date(slot.start).toISOString(),
-            end_at: new Date(slot.end).toISOString(),
-          });
+          if (editing) void saveBlockSlot(editing, slot);
         }}
         onRemove={() => {
           if (editing) remove.mutate(editing.id);
+        }}
+      />
+      <ConflictDialog
+        conflict={clashView}
+        busy={move.isPending || accept.isPending}
+        onClose={() => setClash(null)}
+        onUseSuggestion={() => {
+          if (clash?.freeSlot) saveCandidate(clash.candidate, clash.freeSlot, false);
+        }}
+        onChooseOther={() => {
+          if (!clash) return;
+          const { block, suggestion } = clash.candidate;
+          setClash(null);
+          if (block) setEditing(block);
+          else if (suggestion) setMoving(suggestion);
+        }}
+        onSaveAnyway={() => {
+          if (!clash) return;
+          if (clash.existing) setClash(null);
+          else saveCandidate(clash.candidate, clash.candidate, clash.google);
         }}
       />
     </div>

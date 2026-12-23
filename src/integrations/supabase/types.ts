@@ -20,6 +20,7 @@ export type Database = {
           connector_id: string
           created_at: string
           id: string
+          reconnect_required: boolean
           updated_at: string
           user_id: string
         }
@@ -29,6 +30,7 @@ export type Database = {
           connector_id: string
           created_at?: string
           id?: string
+          reconnect_required?: boolean
           updated_at?: string
           user_id: string
         }
@@ -37,6 +39,44 @@ export type Database = {
           connector_id?: string
           created_at?: string
           id?: string
+          reconnect_required?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      google_calendar_channels: {
+        Row: {
+          channel_id: string
+          check_again: boolean
+          checking_since: string | null
+          created_at: string
+          expires_at: string
+          resource_id: string
+          token_hash: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel_id: string
+          check_again?: boolean
+          checking_since?: string | null
+          created_at?: string
+          expires_at: string
+          resource_id: string
+          token_hash: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          channel_id?: string
+          check_again?: boolean
+          checking_since?: string | null
+          created_at?: string
+          expires_at?: string
+          resource_id?: string
+          token_hash?: string
           updated_at?: string
           user_id?: string
         }
@@ -330,6 +370,7 @@ export type Database = {
         Row: {
           created_at: string
           end_at: string
+          google_conflict_at: string | null
           id: string
           start_at: string
           subtask_id: string | null
@@ -340,6 +381,7 @@ export type Database = {
         Insert: {
           created_at?: string
           end_at: string
+          google_conflict_at?: string | null
           id?: string
           start_at: string
           subtask_id?: string | null
@@ -349,6 +391,7 @@ export type Database = {
         Update: {
           created_at?: string
           end_at?: string
+          google_conflict_at?: string | null
           id?: string
           start_at?: string
           subtask_id?: string | null

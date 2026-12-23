@@ -19,7 +19,9 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedListsIndexRouteImport } from './routes/_authenticated/lists.index'
 import { Route as AuthenticatedListsListIdRouteImport } from './routes/_authenticated/lists.$listId'
 import { Route as ApiOauthGoogleReturnRouteImport } from './routes/api/oauth/google/return'
+import { Route as ApiPublicGoogleCalendarPushRouteImport } from './routes/api/public/google-calendar/push'
 import { Route as ApiPublicJobsDailySummaryRouteImport } from './routes/api/public/jobs/daily-summary'
+import { Route as ApiPublicJobsGoogleCalendarChannelsRouteImport } from './routes/api/public/jobs/google-calendar-channels'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
 const IndexRoute = IndexRouteImport.update({
@@ -73,10 +75,22 @@ const ApiOauthGoogleReturnRoute = ApiOauthGoogleReturnRouteImport.update({
   path: '/api/oauth/google/return',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicGoogleCalendarPushRoute =
+  ApiPublicGoogleCalendarPushRouteImport.update({
+    id: '/api/public/google-calendar/push',
+    path: '/api/public/google-calendar/push',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsDailySummaryRoute =
   ApiPublicJobsDailySummaryRouteImport.update({
     id: '/api/public/jobs/daily-summary',
     path: '/api/public/jobs/daily-summary',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicJobsGoogleCalendarChannelsRoute =
+  ApiPublicJobsGoogleCalendarChannelsRouteImport.update({
+    id: '/api/public/jobs/google-calendar-channels',
+    path: '/api/public/jobs/google-calendar-channels',
     getParentRoute: () => rootRouteImport,
   } as any)
 const LovableEmailTransactionalPreviewRoute =
@@ -96,7 +110,9 @@ export interface FileRoutesByFullPath {
   '/lists/$listId': typeof AuthenticatedListsListIdRoute
   '/lists/': typeof AuthenticatedListsIndexRoute
   '/api/oauth/google/return': typeof ApiOauthGoogleReturnRoute
+  '/api/public/google-calendar/push': typeof ApiPublicGoogleCalendarPushRoute
   '/api/public/jobs/daily-summary': typeof ApiPublicJobsDailySummaryRoute
+  '/api/public/jobs/google-calendar-channels': typeof ApiPublicJobsGoogleCalendarChannelsRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesByTo {
@@ -109,7 +125,9 @@ export interface FileRoutesByTo {
   '/lists/$listId': typeof AuthenticatedListsListIdRoute
   '/lists': typeof AuthenticatedListsIndexRoute
   '/api/oauth/google/return': typeof ApiOauthGoogleReturnRoute
+  '/api/public/google-calendar/push': typeof ApiPublicGoogleCalendarPushRoute
   '/api/public/jobs/daily-summary': typeof ApiPublicJobsDailySummaryRoute
+  '/api/public/jobs/google-calendar-channels': typeof ApiPublicJobsGoogleCalendarChannelsRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesById {
@@ -124,7 +142,9 @@ export interface FileRoutesById {
   '/_authenticated/lists/$listId': typeof AuthenticatedListsListIdRoute
   '/_authenticated/lists/': typeof AuthenticatedListsIndexRoute
   '/api/oauth/google/return': typeof ApiOauthGoogleReturnRoute
+  '/api/public/google-calendar/push': typeof ApiPublicGoogleCalendarPushRoute
   '/api/public/jobs/daily-summary': typeof ApiPublicJobsDailySummaryRoute
+  '/api/public/jobs/google-calendar-channels': typeof ApiPublicJobsGoogleCalendarChannelsRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRouteTypes {
@@ -139,7 +159,9 @@ export interface FileRouteTypes {
     | '/lists/$listId'
     | '/lists/'
     | '/api/oauth/google/return'
+    | '/api/public/google-calendar/push'
     | '/api/public/jobs/daily-summary'
+    | '/api/public/jobs/google-calendar-channels'
     | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -152,7 +174,9 @@ export interface FileRouteTypes {
     | '/lists/$listId'
     | '/lists'
     | '/api/oauth/google/return'
+    | '/api/public/google-calendar/push'
     | '/api/public/jobs/daily-summary'
+    | '/api/public/jobs/google-calendar-channels'
     | '/lovable/email/transactional/preview'
   id:
     | '__root__'
@@ -166,7 +190,9 @@ export interface FileRouteTypes {
     | '/_authenticated/lists/$listId'
     | '/_authenticated/lists/'
     | '/api/oauth/google/return'
+    | '/api/public/google-calendar/push'
     | '/api/public/jobs/daily-summary'
+    | '/api/public/jobs/google-calendar-channels'
     | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
 }
@@ -176,7 +202,9 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiOauthGoogleReturnRoute: typeof ApiOauthGoogleReturnRoute
+  ApiPublicGoogleCalendarPushRoute: typeof ApiPublicGoogleCalendarPushRoute
   ApiPublicJobsDailySummaryRoute: typeof ApiPublicJobsDailySummaryRoute
+  ApiPublicJobsGoogleCalendarChannelsRoute: typeof ApiPublicJobsGoogleCalendarChannelsRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
@@ -252,11 +280,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOauthGoogleReturnRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/google-calendar/push': {
+      id: '/api/public/google-calendar/push'
+      path: '/api/public/google-calendar/push'
+      fullPath: '/api/public/google-calendar/push'
+      preLoaderRoute: typeof ApiPublicGoogleCalendarPushRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/daily-summary': {
       id: '/api/public/jobs/daily-summary'
       path: '/api/public/jobs/daily-summary'
       fullPath: '/api/public/jobs/daily-summary'
       preLoaderRoute: typeof ApiPublicJobsDailySummaryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/jobs/google-calendar-channels': {
+      id: '/api/public/jobs/google-calendar-channels'
+      path: '/api/public/jobs/google-calendar-channels'
+      fullPath: '/api/public/jobs/google-calendar-channels'
+      preLoaderRoute: typeof ApiPublicJobsGoogleCalendarChannelsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lovable/email/transactional/preview': {
@@ -294,7 +336,10 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiOauthGoogleReturnRoute: ApiOauthGoogleReturnRoute,
+  ApiPublicGoogleCalendarPushRoute: ApiPublicGoogleCalendarPushRoute,
   ApiPublicJobsDailySummaryRoute: ApiPublicJobsDailySummaryRoute,
+  ApiPublicJobsGoogleCalendarChannelsRoute:
+    ApiPublicJobsGoogleCalendarChannelsRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport

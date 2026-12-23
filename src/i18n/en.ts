@@ -198,9 +198,10 @@ export const en = {
   "notif.bell": "Notifications",
   "notif.bellUnread": "Notifications, {count} unread",
   "notif.emptyTitle": "You're all caught up",
-  "notif.emptyText": "Overdue tasks and tasks due today or tomorrow will show up here.",
+  "notif.emptyText": "Overdue tasks, tasks due today or tomorrow and calendar conflicts will show up here.",
   "notif.overdue": "Overdue",
   "notif.upcoming": "Due soon",
+  "notif.conflict": "Overlaps a Google Calendar event",
   "notif.new": "New",
 
   "settings.reminders": "Reminders",
@@ -238,6 +239,8 @@ export const en = {
   "cal.connectHint": "Connect Google Calendar in settings to see your events here.",
   "cal.googleReconnect": "Your Google Calendar access needs to be renewed.",
   "cal.googleError": "Google Calendar events couldn't be loaded right now.",
+  "cal.googleBusy": "Google Calendar is busy right now. Please try again in a minute.",
+  "cal.refresh": "Refresh Google Calendar",
   "cal.openSettings": "Open settings",
   "cal.blockTitle": "Planned time",
   "cal.blockDate": "Date",
@@ -267,8 +270,21 @@ export const en = {
   "plan.suggested": "Suggestion: {title}, {time}",
 
   "conflict.title": "Overlaps a Google Calendar event",
-  "conflict.text": "“{task}” ({time}) now overlaps “{event}”.",
-  "conflict.move": "Move to {time}",
+  "conflict.flagged": "“{task}” ({time}) overlaps a Google Calendar event.",
+  "conflict.find": "Find a free time",
+  "conflict.gone": "There is no overlap any more.",
+  "clash.title": "This time is taken",
+  "clash.text": "“{task}” ({time}) overlaps:",
+  "clash.useSuggested": "Use a free slot: {time}",
+  "clash.other": "Choose another time",
+  "clash.anyway": "Save anyway",
+  "clash.keep": "Keep this time",
+  "clash.googleEvent": "Google Calendar: {title}",
+  "check.failed": "The conflict check with Google Calendar could not be completed.",
+  "check.busy":
+    "Google Calendar is busy right now, so the conflict check could not be completed.",
+  "plan.noGoogle":
+    "Google Calendar couldn't be reached, so this plan doesn't take your events into account.",
   "conflict.none": "No free slot found.",
   "conflict.change": "Change time",
 
@@ -281,7 +297,7 @@ export const en = {
   "settings.hoursInvalid": "The end time must be after the start time.",
   "settings.google": "Google Calendar",
   "settings.googleHelp":
-    "See your Google Calendar events next to your tasks. Read-only: Teendők never creates or changes anything in your Google Calendar.",
+    "See the events of your main Google Calendar next to your tasks. Read-only: Teendők never creates or changes anything in your Google Calendar.",
   "settings.googleConnect": "Connect Google Calendar",
   "settings.googleConnected": "Connected",
   "settings.googleDisconnect": "Disconnect",

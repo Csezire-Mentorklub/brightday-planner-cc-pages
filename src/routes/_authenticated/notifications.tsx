@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, BellRing, CalendarDays, TriangleAlert } from "lucide-react";
 
@@ -7,8 +7,15 @@ import { EmptyState, LoadError, LoadingCards } from "@/components/todo/StatusScr
 import { useTodoMutation } from "@/hooks/use-todo-mutation";
 import { useI18n } from "@/i18n";
 import { colorClass } from "@/lib/list-style";
-import { buildNotices, isUnread } from "@/lib/notifications";
-import { listsQuery, openTasksQuery, profileQuery, updateProfile } from "@/lib/todo-data";
+import { buildConflictNotices, buildNotices, isUnread } from "@/lib/notifications";
+import { dayKey, startOfDay } from "@/lib/planner";
+import {
+  listsQuery,
+  openTasksQuery,
+  profileQuery,
+  upcomingBlocksQuery,
+  updateProfile,
+} from "@/lib/todo-data";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/notifications")({
@@ -49,7 +56,7 @@ function NotificationsError({ reset }: ErrorComponentProps) {
 }
 
 function NotificationsPage() {
-  const { t, formatDeadline } = useI18n();
+  const { t, formatDeadline, formatClock, formatDay } = useI18n();
   const { data: lists } = useSuspenseQuery(listsQuery);
   const { data: openTasks } = useSuspenseQuery(openTasksQuery);
   const { data: profile } = useSuspenseQuery(profileQuery);
@@ -58,6 +65,8 @@ function NotificationsPage() {
   const [seenBefore] = useState(() => profile?.notifications_seen_at ?? null);
   const [now] = useState(() => new Date());
   const notices = useMemo(() => buildNotices(openTasks, now), [openTasks, now]);
+  const { data: blocks } = useQuery(upcomingBlocksQuery(startOfDay(now.getTime()).toISOString()));
+  const conflicts = useMemo(() => buildConflictNotices(blocks ?? [], now), [blocks, now]);
 
   const markSeen = useTodoMutation(updateProfile);
   const { mutate } = markSeen;
@@ -76,7 +85,47 @@ function NotificationsPage() {
       </Link>
       <h1 className="mt-2 mb-5 text-3xl font-black">{t("notif.title")}</h1>
 
-      {notices.length === 0 ? (
+      {conflicts.length > 0 ? (
+        <ul className="mb-3 space-y-3">
+          {conflicts.map((notice) => {
+            const { block } = notice;
+            const start = Date.parse(block.start_at);
+            return (
+              <li key={block.id}>
+                <Link
+                  to="/calendar"
+                  search={{ date: dayKey(start) }}
+                  className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 rounded-2xl border border-l-[6px] border-destructive/60 border-l-destructive bg-card p-4 shadow-card focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden"
+                >
+                  <span className="flex size-10 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
+                    <TriangleAlert className="size-5" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-lg leading-snug font-bold break-words">
+                      {block.subtasks
+                        ? `${block.tasks?.title ?? ""} · ${block.subtasks.title}`
+                        : (block.tasks?.title ?? "")}
+                    </span>
+                    <span className="mt-1 block text-sm text-muted-foreground">
+                      <span className="font-semibold text-destructive">{t("notif.conflict")}</span>
+                      {` · ${formatDay(start, "short")}, ${formatClock(start)}–${formatClock(Date.parse(block.end_at))}`}
+                    </span>
+                  </span>
+                  {isUnread(notice, seenBefore) ? (
+                    <span className="rounded-full bg-primary px-2.5 py-1 text-xs font-bold text-primary-foreground">
+                      {t("notif.new")}
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+
+      {notices.length === 0 && conflicts.length > 0 ? null : notices.length === 0 ? (
         <div className="lc-violet">
           <EmptyState
             icon={<BellRing className="size-8" />}
