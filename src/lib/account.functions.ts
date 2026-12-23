@@ -6,6 +6,15 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 export const deleteAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    // End the Google Calendar connection first, so nothing of it outlives the account.
+    try {
+      const { disconnectGoogleCalendarFor } = await import("@/lib/google-calendar.server");
+      await disconnectGoogleCalendarFor(context.userId);
+    } catch (error) {
+      console.error("deleteAccount: disconnecting Google Calendar failed", error);
+      throw new Error("Could not delete account data");
+    }
+
     // Tasks and subtasks go with their lists (cascade); RLS limits this to the caller's rows.
     const { error: dataError } = await context.supabase
       .from("lists")
@@ -27,6 +36,8 @@ export const deleteAccount = createServerFn({ method: "POST" })
     }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error: connectionsError } = await supabaseAdmin.from("app_user_connections").delete().eq("user_id", context.userId);
+    if (connectionsError) throw new Error("Could not delete account data");
     const { error } = await supabaseAdmin.auth.admin.deleteUser(context.userId);
     if (error) {
       console.error("deleteAccount: removing user failed", error);

@@ -81,7 +81,7 @@ export const profileQuery = queryOptions({
     const { data, error } = await supabase
       .from("profiles")
       .select(
-        "id, plan, language, last_list_id, time_zone, digest_enabled, digest_hour, notifications_seen_at",
+        "id, plan, language, last_list_id, time_zone, digest_enabled, digest_hour, notifications_seen_at, availability, daily_max_minutes",
       )
       .maybeSingle();
     if (error) throw error;
@@ -291,7 +291,12 @@ export async function deleteSubtask(id: string) {
 export async function updateProfile(
   patch: Pick<
     TablesUpdate<"profiles">,
-    "time_zone" | "digest_enabled" | "digest_hour" | "notifications_seen_at"
+    | "time_zone"
+    | "digest_enabled"
+    | "digest_hour"
+    | "notifications_seen_at"
+    | "availability"
+    | "daily_max_minutes"
   >,
 ) {
   const { data } = await supabase.auth.getUser();
@@ -303,4 +308,91 @@ export async function saveLanguage(language: "hu" | "en") {
   const { data } = await supabase.auth.getUser();
   if (!data.user) return;
   check(await supabase.from("profiles").update({ language }).eq("id", data.user.id));
+}
+
+// Calendar: planned time blocks
+export type BlockRow = Tables<"time_blocks"> & {
+  tasks: Pick<
+    TaskRow,
+    "id" | "title" | "list_id" | "completed" | "deadline_date" | "deadline_time"
+  > | null;
+  subtasks: Pick<SubtaskRow, "title" | "deadline_date" | "deadline_time"> | null;
+};
+
+const BLOCK_SELECT =
+  "*, tasks(id, title, list_id, completed, deadline_date, deadline_time), subtasks(title, deadline_date, deadline_time)";
+
+/** Planned blocks that touch the time between two moments. */
+export const blocksQuery = (fromIso: string, toIso: string) =>
+  queryOptions({
+    queryKey: ["todo", "blocks", fromIso, toIso],
+    queryFn: () =>
+      fetchAll<BlockRow>((from, to) =>
+        supabase
+          .from("time_blocks")
+          .select(BLOCK_SELECT)
+          .gte("end_at", fromIso)
+          .lt("start_at", toIso)
+          .order("start_at")
+          .order("id")
+          .range(from, to),
+      ),
+  });
+
+/** Every planned block from a moment on; what the plan suggestions work around. */
+export const upcomingBlocksQuery = (fromIso: string) =>
+  queryOptions({
+    queryKey: ["todo", "blocks", "from", fromIso],
+    queryFn: () =>
+      fetchAll<BlockRow>((from, to) =>
+        supabase
+          .from("time_blocks")
+          .select(BLOCK_SELECT)
+          .gte("end_at", fromIso)
+          .order("start_at")
+          .order("id")
+          .range(from, to),
+      ),
+  });
+
+/** All open tasks with their subtasks, for plan suggestions. */
+export const planTasksQuery = queryOptions({
+  queryKey: ["todo", "plan-tasks"],
+  queryFn: async () => {
+    const tasks = await fetchAll<TaskRow & { subtasks: SubtaskRow[] }>((from, to) =>
+      supabase
+        .from("tasks")
+        .select("*, subtasks(*)")
+        .eq("completed", false)
+        .order("id")
+        .range(from, to),
+    );
+    for (const task of tasks) {
+      task.subtasks.sort(
+        (a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at),
+      );
+    }
+    return tasks;
+  },
+});
+
+export type BlockInput = Pick<
+  TablesInsert<"time_blocks">,
+  "task_id" | "subtask_id" | "start_at" | "end_at"
+>;
+
+export async function createBlocks(blocks: BlockInput[]) {
+  if (blocks.length === 0) return;
+  check(await supabase.from("time_blocks").insert(blocks));
+}
+export async function moveBlock(input: { id: string; start_at: string; end_at: string }) {
+  check(
+    await supabase
+      .from("time_blocks")
+      .update({ start_at: input.start_at, end_at: input.end_at })
+      .eq("id", input.id),
+  );
+}
+export async function deleteBlock(id: string) {
+  check(await supabase.from("time_blocks").delete().eq("id", id));
 }

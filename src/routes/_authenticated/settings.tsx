@@ -5,6 +5,8 @@ import { useState } from "react";
 import { ArrowLeft, Check, LogOut, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { AvailabilitySettings } from "@/components/calendar/AvailabilitySettings";
+import { GoogleCalendarSettings } from "@/components/calendar/GoogleCalendarSettings";
 import { ConfirmDialog } from "@/components/todo/ConfirmDialog";
 import { fieldClass } from "@/components/todo/fields";
 import { Button } from "@/components/ui/button";
@@ -211,6 +213,8 @@ function SettingsPage() {
       </section>
 
       <ReminderSettings />
+      <AvailabilitySettings />
+      <GoogleCalendarSettings />
 
       <section className="mt-4 rounded-3xl border border-border bg-card p-5 shadow-card">
         <h2 className="text-xl font-black">{t("settings.account")}</h2>

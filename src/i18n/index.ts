@@ -144,6 +144,19 @@ export function useI18n() {
           timeZone: "UTC",
         }).format(new Date(Date.UTC(2024, 0, 1, hour)));
       },
+      /** A time of day, such as "14:30". */
+      formatClock(value: Date | number) {
+        return new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(value);
+      },
+      /** A calendar day with its weekday, such as "Monday, 4 January". */
+      formatDay(value: Date | number, style: "short" | "long" = "long") {
+        return new Intl.DateTimeFormat(
+          locale,
+          style === "long"
+            ? { weekday: "long", day: "numeric", month: "long" }
+            : { weekday: "short", day: "numeric", month: "short" },
+        ).format(value);
+      },
       formatDuration(minutes: number) {
         return formatDurationWith(lang, minutes);
       },

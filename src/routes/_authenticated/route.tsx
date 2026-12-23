@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Bell, Settings } from "lucide-react";
+import { Bell, CalendarDays, Settings } from "lucide-react";
 
 import { LogoMark } from "@/components/todo/Logo";
 import { hasStoredLang, setLang, useI18n } from "@/i18n";
@@ -109,6 +109,13 @@ function AppLayout() {
             {t("app.name")}
           </Link>
           <div className="flex items-center">
+            <Link
+              to="/calendar"
+              aria-label={t("nav.calendar")}
+              className="flex size-12 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <CalendarDays className="size-6" />
+            </Link>
             <NotificationBell />
             <Link
               to="/settings"
