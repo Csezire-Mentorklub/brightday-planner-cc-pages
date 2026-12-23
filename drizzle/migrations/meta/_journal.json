@@ -29,6 +29,13 @@
       "when": 1798008454787,
       "tag": "0003_enforce_recurring_task_ownership",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798009251569,
+      "tag": "0004_calendar_time_planning",
+      "breakpoints": true
     }
   ]
 }

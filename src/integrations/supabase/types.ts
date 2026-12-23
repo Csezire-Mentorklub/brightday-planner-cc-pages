@@ -14,6 +14,34 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_user_connections: {
+        Row: {
+          connection_key_ciphertext: string
+          connector_id: string
+          created_at: string
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          connection_key_ciphertext: string
+          connector_id: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          connection_key_ciphertext?: string
+          connector_id?: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       lists: {
         Row: {
           color: string
@@ -47,7 +75,9 @@ export type Database = {
       }
       profiles: {
         Row: {
+          availability: NonNullable<Json>
           created_at: string
+          daily_max_minutes: number
           digest_enabled: boolean
           digest_hour: number
           digest_last_sent: string | null
@@ -60,7 +90,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          availability?: NonNullable<Json>
           created_at?: string
+          daily_max_minutes?: number
           digest_enabled?: boolean
           digest_hour?: number
           digest_last_sent?: string | null
@@ -72,7 +104,9 @@ export type Database = {
           time_zone?: string | null
         }
         Update: {
+          availability?: NonNullable<Json>
           created_at?: string
+          daily_max_minutes?: number
           digest_enabled?: boolean
           digest_hour?: number
           digest_last_sent?: string | null
@@ -288,6 +322,52 @@ export type Database = {
             columns: ["series_id"]
             isOneToOne: false
             referencedRelation: "task_series"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      time_blocks: {
+        Row: {
+          created_at: string
+          end_at: string
+          id: string
+          start_at: string
+          subtask_id: string | null
+          task_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          end_at: string
+          id?: string
+          start_at: string
+          subtask_id?: string | null
+          task_id: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          end_at?: string
+          id?: string
+          start_at?: string
+          subtask_id?: string | null
+          task_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "time_blocks_subtask_id_fkey"
+            columns: ["subtask_id"]
+            isOneToOne: false
+            referencedRelation: "subtasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "time_blocks_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
             referencedColumns: ["id"]
           },
         ]
