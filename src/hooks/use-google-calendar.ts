@@ -29,7 +29,7 @@ export function useGoogleEvents(fromIso: string, toIso: string) {
     queryKey: ["google", "events", fromIso, toIso],
     queryFn: () => fetchEvents({ data: { from: fromIso, to: toIso } }),
     staleTime: 60_000,
-    placeholderData: (previous) => previous,
+    refetchInterval: 60_000,
   });
 }
 

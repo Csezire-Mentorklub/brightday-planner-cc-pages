@@ -214,3 +214,20 @@ describe("helpers", () => {
     ]);
   });
 });
+
+
+describe("partial acceptance and all-day events", () => {
+  it("suggests the remaining time after only part of a long task is accepted", () => {
+    const plan = suggestPlan(input({ tasks: [task("t", { duration_minutes: 300 })], blocks: [block("b", at(4, 9), at(4, 13))] }));
+    expect(plan.suggestions.map((s) => [s.start, s.end])).toEqual([[at(5, 9), at(5, 10)]]);
+  });
+  it("avoids the whole exclusive date range of an all-day Google event", () => {
+    const plan = suggestPlan(input({ tasks: [task("t")], events: [{ start: at(4, 0), end: at(6, 0) }] }));
+    expect(plan.suggestions[0]?.start).toBe(at(6, 9));
+  });
+  it("counts a block crossing midnight on both calendar days", () => {
+    const load = plannedMinutesByDay([{ start: at(4, 23), end: at(5, 1) }]);
+    expect(load.get("2027-01-04")).toBe(60);
+    expect(load.get("2027-01-05")).toBe(60);
+  });
+});

@@ -128,8 +128,13 @@ export function overlaps(a: Interval, b: Interval): boolean {
 export function plannedMinutesByDay(blocks: ReadonlyArray<Interval>): Map<string, number> {
   const load = new Map<string, number>();
   for (const block of blocks) {
-    const key = dayKey(block.start);
-    load.set(key, (load.get(key) ?? 0) + minutesOf(block));
+    let cursor = block.start;
+    while (cursor < block.end) {
+      const end = Math.min(block.end, addDaysTo(startOfDay(cursor), 1).getTime());
+      const key = dayKey(cursor);
+      load.set(key, (load.get(key) ?? 0) + (end - cursor) / MIN);
+      cursor = end;
+    }
   }
   return load;
 }
@@ -257,20 +262,19 @@ export function unitsOf(task: PlanTask, blocks: ReadonlyArray<PlanBlock>): Unit[
     if (mine.some((b) => b.subtask_id === null)) return [];
     return timed
       .filter((s) => !s.done && (s.duration_minutes ?? 0) > 0)
-      .filter((s) => !mine.some((b) => b.subtask_id === s.id))
       .map((s) => ({
         taskId: task.id,
         subtaskId: s.id,
-        minutes: s.duration_minutes ?? 0,
+        minutes: Math.max(0, (s.duration_minutes ?? 0) - mine.filter((b) => b.subtask_id === s.id).reduce((sum, b) => sum + minutesOf(b), 0)),
         deadline: earlier(deadlineMs(s), taskDeadline),
-      }));
+      })).filter((unit) => unit.minutes > 0);
   }
-  if (mine.length > 0) return [];
-  const minutes =
+  const duration =
     task.duration_minutes !== null && task.duration_minutes > 0
       ? task.duration_minutes
       : DEFAULT_UNIT_MINUTES;
-  return [{ taskId: task.id, subtaskId: null, minutes, deadline: taskDeadline }];
+  const minutes = Math.max(0, duration - mine.reduce((sum, b) => sum + minutesOf(b), 0));
+  return minutes > 0 ? [{ taskId: task.id, subtaskId: null, minutes, deadline: taskDeadline }] : [];
 }
 
 export interface PlanInput {

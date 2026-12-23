@@ -1,9 +1,7 @@
 # Current tasks
-Calendar with time planning (requested 23 Dec):
-- [ ] Database: available hours + daily maximum on the profile, planned time blocks, Google connection storage
-- [ ] Planning rules (`src/lib/planner.ts`) with tests
-- [ ] Settings: available hours per weekday, daily maximum, Google Calendar connect/disconnect
-- [ ] Calendar page: day and week views, blocks, Google events, daily load
-- [ ] "Suggest a plan": accept, move, reject, accept all, does-not-fit notes, conflict flags
-- [ ] Google Calendar read-only connection (waits on the owner's Google OAuth client)
-- [ ] Browser check of the calendar and plan flow
+Calendar and time planning are implemented and checked on phone and desktop.
+All 54 tests pass. Independent review: no critical or high findings.
+
+Remaining verification:
+- Google consent completion, real event display, new-event conflict updates and disconnect need a user to finish Google consent.
+  The client is linked; the Connect button was checked through opening Google's consent page.
