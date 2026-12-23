@@ -138,6 +138,19 @@ export interface DisconnectAppUserParams {
   connectorId: string;
 }
 
+/** A failed disconnect with a safe, machine-readable gateway error type. */
+export class AppUserDisconnectError extends Error {
+  readonly status: number;
+  readonly type: string | null;
+
+  constructor(status: number, type: string | null) {
+    super(`App User disconnect failed (${status})${type ? `: ${type}` : ""}`);
+    this.name = "AppUserDisconnectError";
+    this.status = status;
+    this.type = type;
+  }
+}
+
 export async function disconnectAppUser({
   gatewayBaseUrl,
   connectionAPIKey,
@@ -153,9 +166,9 @@ export async function disconnectAppUser({
     body: JSON.stringify({ connector_id: connectorId }),
   });
 
-  const text = await res.text();
+  const body = (await res.json().catch(() => null)) as { type?: unknown } | null;
   if (!res.ok) {
-    throw new Error(`App User disconnect failed (${res.status}): ${text || res.statusText}`);
+    throw new AppUserDisconnectError(res.status, typeof body?.type === "string" ? body.type : null);
   }
 }
 

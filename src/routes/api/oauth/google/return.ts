@@ -3,6 +3,8 @@
 // connection as the signed-in user.
 import { createFileRoute } from "@tanstack/react-router";
 
+import { safeInlineJson } from "@/lib/inline-json";
+
 export const Route = createFileRoute("/api/oauth/google/return")({
   server: {
     handlers: {
@@ -32,8 +34,7 @@ export const Route = createFileRoute("/api/oauth/google/return")({
             .replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;");
 
-        // Prevent a </script> breakout from the inline JSON.
-        const safeJson = JSON.stringify(result).replace(/<\//g, "<\\/");
+        const safeJson = safeInlineJson(result);
 
         const html = `<!DOCTYPE html>
 <html>

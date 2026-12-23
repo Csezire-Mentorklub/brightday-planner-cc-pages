@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { hashPushToken, pushTokenMatches } from "@/lib/google-calendar.server";
+import { disconnectAppUser } from "@/integrations/lovable/appUserConnector";
+import {
+  hashPushToken,
+  isAlreadyDisconnectedError,
+  pushTokenMatches,
+} from "@/lib/google-calendar.server";
 import {
   busyEvents,
   conflictingBlockIds,
@@ -156,5 +161,45 @@ describe("free slot offered for a taken time", () => {
       now: new Date(2027, 0, 4, 8),
     });
     expect(slot).toEqual({ start: day(11), end: day(12) });
+  });
+});
+
+describe("disconnecting an unknown or revoked Google connection", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it.each(["unknown_connection_api_key", "credential_revoked"])(
+    "treats %s as already disconnected",
+    async (type) => {
+      vi.stubEnv("LOVABLE_API_KEY", "test-key");
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(new Response(JSON.stringify({ type }), { status: 401 })),
+      );
+      const error = await disconnectAppUser({
+        gatewayBaseUrl: "https://connector-gateway.lovable.dev",
+        connectionAPIKey: "test-connection-key",
+        connectorId: "google_calendar",
+      }).catch((reason: unknown) => reason);
+      expect(isAlreadyDisconnectedError(error)).toBe(true);
+    },
+  );
+
+  it("does not hide other disconnect failures", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "test-key");
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(new Response(JSON.stringify({ type: "server_error" }), { status: 500 })),
+    );
+    const error = await disconnectAppUser({
+      gatewayBaseUrl: "https://connector-gateway.lovable.dev",
+      connectionAPIKey: "test-connection-key",
+      connectorId: "google_calendar",
+    }).catch((reason: unknown) => reason);
+    expect(isAlreadyDisconnectedError(error)).toBe(false);
   });
 });

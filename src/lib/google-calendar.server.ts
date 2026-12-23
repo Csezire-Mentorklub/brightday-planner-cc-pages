@@ -7,6 +7,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
+  AppUserDisconnectError,
   appUserConnectionKeyUnknown,
   appUserReconnectRequired,
   callAsAppUser,
@@ -490,6 +491,15 @@ export async function renewGoogleChannels(address: string) {
   return result;
 }
 
+/** Unknown keys and revoked/expired grants have no live connection left to end. */
+export function isAlreadyDisconnectedError(error: unknown): boolean {
+  return (
+    error instanceof AppUserDisconnectError &&
+    error.status === 401 &&
+    (error.type === "unknown_connection_api_key" || error.type?.startsWith("credential_") === true)
+  );
+}
+
 /** Stops the push channel, ends the connection at the gateway and forgets both. */
 export async function disconnectGoogleCalendarFor(userId: string): Promise<void> {
   const db = await admin();
@@ -506,11 +516,15 @@ export async function disconnectGoogleCalendarFor(userId: string): Promise<void>
     .eq("user_id", userId);
   if (channelError) throw channelError;
   if (key) {
-    await disconnectAppUser({
-      gatewayBaseUrl: GATEWAY_BASE_URL,
-      connectionAPIKey: key,
-      connectorId: GOOGLE_CALENDAR_ID,
-    });
+    try {
+      await disconnectAppUser({
+        gatewayBaseUrl: GATEWAY_BASE_URL,
+        connectionAPIKey: key,
+        connectorId: GOOGLE_CALENDAR_ID,
+      });
+    } catch (error) {
+      if (!isAlreadyDisconnectedError(error)) throw error;
+    }
     await deleteConnectionKeyForUser(userId, GOOGLE_CALENDAR_ID);
   }
   // Without a connection no overlap can be known any more.

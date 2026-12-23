@@ -11,8 +11,9 @@ export const deleteAccount = createServerFn({ method: "POST" })
       const { disconnectGoogleCalendarFor } = await import("@/lib/google-calendar.server");
       await disconnectGoogleCalendarFor(context.userId);
     } catch (error) {
+      // A failed or revoked Google grant must not strand the account. The local
+      // connection and channel rows are still deleted below.
       console.error("deleteAccount: disconnecting Google Calendar failed", error);
-      throw new Error("Could not delete account data");
     }
 
     // Tasks and subtasks go with their lists (cascade); RLS limits this to the caller's rows.
