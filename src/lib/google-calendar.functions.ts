@@ -9,7 +9,7 @@ import {
 } from "@/integrations/lovable/appUserConnector";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireExistingAccount } from "@/lib/account.server";
-import { parseTrustedOrigins, trustedAppOrigin } from "@/lib/app-origin";
+import { parseTrustedOrigins, PREVIEW_ORIGIN, trustedAppOrigin } from "@/lib/app-origin";
 import { saveConnectionKeyForUser } from "@/lib/appUserConnections.server";
 import {
   disconnectGoogleCalendarFor,
@@ -18,7 +18,6 @@ import {
   GOOGLE_CALENDAR_SCOPES,
   googleCalendarEvents,
   googleCalendarState,
-  PREVIEW_ORIGIN,
   pushAddress,
   startGoogleWatch,
 } from "@/lib/google-calendar.server";
@@ -28,7 +27,8 @@ export const startGoogleCalendarConnect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const clientAPIKey = process.env["GOOGLE_CALENDAR_APP_USER_CONNECTOR_CLIENT_API_KEY"];
-    if (!clientAPIKey) throw new Error("GOOGLE_CALENDAR_APP_USER_CONNECTOR_CLIENT_API_KEY is not set");
+    if (!clientAPIKey)
+      throw new Error("GOOGLE_CALENDAR_APP_USER_CONNECTOR_CLIENT_API_KEY is not set");
     const request = getRequest();
     if (!request) throw new Error("OAuth must start from an app request.");
     await requireExistingAccount(context.supabase, context.userId);

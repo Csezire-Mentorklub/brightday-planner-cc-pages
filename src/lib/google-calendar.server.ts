@@ -14,6 +14,7 @@ import {
   disconnectAppUser,
 } from "@/integrations/lovable/appUserConnector";
 import type { Database } from "@/integrations/supabase/types";
+import { parseTrustedOrigins, PREVIEW_ORIGIN, trustedAppOrigin } from "@/lib/app-origin";
 import {
   deleteConnectionKeyForUser,
   getConnectionForUser,
@@ -54,8 +55,6 @@ const CHANNEL_TTL_SECONDS = 7 * 86_400;
 const RENEW_BEFORE_MS = 2 * DAY;
 const MAX_RENEWALS = 100;
 const CHECK_STALE_MS = 60_000;
-/** Where Google reaches the app while it runs as a preview. */
-export const PREVIEW_ORIGIN = "https://project--a5a6d024-2676-42ee-a3fb-b7745de88267-dev.lovable.app";
 const PUSH_PATH = "/api/public/google-calendar/push";
 
 async function admin() {
@@ -80,7 +79,14 @@ async function call<T>(
         requiredScopes: GOOGLE_CALENDAR_SCOPES,
         ...(init ? { init } : {}),
       }),
-    async (r) => isRateLimited(r.status, await r.clone().json().catch(() => null)),
+    async (r) =>
+      isRateLimited(
+        r.status,
+        await r
+          .clone()
+          .json()
+          .catch(() => null),
+      ),
   );
   if (await appUserConnectionKeyUnknown(res)) {
     await deleteConnectionKeyForUser(userId, GOOGLE_CALENDAR_ID);
@@ -239,7 +245,13 @@ export async function googleCalendarEvents(
   if (result.state !== "connected") return { state: result.state, events: [], flagsChanged: false };
   let flagsChanged = false;
   try {
-    flagsChanged = await reconcileConflicts(db, userId, Date.parse(from), Date.parse(to), result.value);
+    flagsChanged = await reconcileConflicts(
+      db,
+      userId,
+      Date.parse(from),
+      Date.parse(to),
+      result.value,
+    );
   } catch (error) {
     console.error("Google Calendar: updating conflict flags failed", error);
   }
@@ -251,13 +263,13 @@ export async function googleCalendarEvents(
 
 /** The address Google sends its notifications to. */
 export function pushAddress(request: Request): string {
-  const url = new URL(request.url);
-  const preview =
-    url.protocol !== "https:" ||
-    url.hostname === "localhost" ||
-    url.hostname === "127.0.0.1" ||
-    url.hostname.startsWith("id-preview--");
-  return `${preview ? PREVIEW_ORIGIN : url.origin}${PUSH_PATH}`;
+  const origin = trustedAppOrigin(
+    request.url,
+    request.headers.get("x-forwarded-host"),
+    PREVIEW_ORIGIN,
+    parseTrustedOrigins(process.env["APP_TRUSTED_ORIGINS"]),
+  );
+  return `${origin}${PUSH_PATH}`;
 }
 
 export function hashPushToken(token: string): string {
@@ -288,7 +300,11 @@ interface Channel {
 }
 
 /** Creates the user's push channel (replacing and stopping an earlier one). */
-export async function startGoogleWatch(userId: string, key: string, address: string): Promise<boolean> {
+export async function startGoogleWatch(
+  userId: string,
+  key: string,
+  address: string,
+): Promise<boolean> {
   const db = await admin();
   const { data: old } = await db
     .from("google_calendar_channels")
@@ -468,7 +484,10 @@ export async function renewGoogleChannels(address: string) {
     const { data: channels, error: channelError } = await db
       .from("google_calendar_channels")
       .select("user_id")
-      .in("user_id", connections.map((c) => c.user_id))
+      .in(
+        "user_id",
+        connections.map((c) => c.user_id),
+      )
       .gte("expires_at", limit);
     if (channelError) throw channelError;
     const fresh = new Set(channels.map((c) => c.user_id));
