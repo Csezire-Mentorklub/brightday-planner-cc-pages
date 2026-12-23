@@ -4,9 +4,12 @@ import { z } from "zod";
 
 import {
   authorizeAppUserOAuth,
+  disconnectAppUser,
   exchangeAppUserOAuthCode,
 } from "@/integrations/lovable/appUserConnector";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireExistingAccount } from "@/lib/account.server";
+import { parseTrustedOrigins, trustedAppOrigin } from "@/lib/app-origin";
 import { saveConnectionKeyForUser } from "@/lib/appUserConnections.server";
 import {
   disconnectGoogleCalendarFor,
@@ -15,6 +18,7 @@ import {
   GOOGLE_CALENDAR_SCOPES,
   googleCalendarEvents,
   googleCalendarState,
+  PREVIEW_ORIGIN,
   pushAddress,
   startGoogleWatch,
 } from "@/lib/google-calendar.server";
@@ -27,14 +31,17 @@ export const startGoogleCalendarConnect = createServerFn({ method: "POST" })
     if (!clientAPIKey) throw new Error("GOOGLE_CALENDAR_APP_USER_CONNECTOR_CLIENT_API_KEY is not set");
     const request = getRequest();
     if (!request) throw new Error("OAuth must start from an app request.");
-    const url = new URL(request.url);
-    // x-forwarded-host is proxy-sanitized only behind the sandbox's localhost
-    // rewrite; elsewhere it is client-spoofable, so trust the request URL.
-    const sandboxHost =
-      url.hostname === "localhost" ? request.headers.get("x-forwarded-host") : null;
+    await requireExistingAccount(context.supabase, context.userId);
+    // The request's address is named by its caller: only the app's own addresses
+    // may be handed to the sign-in service as the place to return to.
     const returnUrl = new URL(
       "/api/oauth/google/return",
-      sandboxHost ? `https://${sandboxHost}` : url.origin,
+      trustedAppOrigin(
+        request.url,
+        request.headers.get("x-forwarded-host"),
+        PREVIEW_ORIGIN,
+        parseTrustedOrigins(process.env["APP_TRUSTED_ORIGINS"]),
+      ),
     ).toString();
 
     const { authorizationUrl } = await authorizeAppUserOAuth({
@@ -53,6 +60,8 @@ export const completeGoogleCalendarConnection = createServerFn({ method: "POST" 
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ code: z.string().min(1).max(2000) }).parse(input))
   .handler(async ({ data, context }) => {
+    // A deleted account's sign-in stays valid for a short while: never connect for it.
+    await requireExistingAccount(context.supabase, context.userId);
     const { connectionAPIKey, connectorId } = await exchangeAppUserOAuthCode(
       GATEWAY_BASE_URL,
       data.code,
@@ -60,7 +69,19 @@ export const completeGoogleCalendarConnection = createServerFn({ method: "POST" 
     if (connectorId !== GOOGLE_CALENDAR_ID) {
       throw new Error("OAuth completion returned the wrong connector");
     }
-    await saveConnectionKeyForUser(context.userId, connectorId, connectionAPIKey);
+    try {
+      await saveConnectionKeyForUser(context.userId, connectorId, connectionAPIKey);
+    } catch (error) {
+      // Nothing was stored, so the fresh access must not stay alive on Google's side.
+      await disconnectAppUser({
+        gatewayBaseUrl: GATEWAY_BASE_URL,
+        connectionAPIKey,
+        connectorId,
+      }).catch((revokeError) =>
+        console.error("Google Calendar: revoking an unsaved connection failed", revokeError),
+      );
+      throw error;
+    }
     // Ask Google to tell us about calendar changes. If this fails the connection
     // still works; the daily job creates the channel later.
     try {
@@ -74,7 +95,10 @@ export const completeGoogleCalendarConnection = createServerFn({ method: "POST" 
 
 export const getGoogleCalendarStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => ({ state: await googleCalendarState(context.userId) }));
+  .handler(async ({ context }) => {
+    await requireExistingAccount(context.supabase, context.userId);
+    return { state: await googleCalendarState(context.userId) };
+  });
 
 const MAX_RANGE_MS = 62 * 86_400_000;
 
@@ -90,9 +114,10 @@ export const getGoogleCalendarEvents = createServerFn({ method: "GET" })
       })
       .parse(input),
   )
-  .handler(async ({ data, context }) =>
-    googleCalendarEvents(context.supabase, context.userId, data.from, data.to),
-  );
+  .handler(async ({ data, context }) => {
+    await requireExistingAccount(context.supabase, context.userId);
+    return googleCalendarEvents(context.supabase, context.userId, data.from, data.to);
+  });
 
 export const disconnectGoogleCalendar = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

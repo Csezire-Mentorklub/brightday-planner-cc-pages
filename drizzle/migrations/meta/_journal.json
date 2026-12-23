@@ -43,6 +43,13 @@
       "when": 1798015323519,
       "tag": "0005_google_push_conflicts",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798064900633,
+      "tag": "0006_tie_user_data_to_accounts",
+      "breakpoints": true
     }
   ]
 }

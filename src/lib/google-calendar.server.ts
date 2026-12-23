@@ -55,7 +55,7 @@ const RENEW_BEFORE_MS = 2 * DAY;
 const MAX_RENEWALS = 100;
 const CHECK_STALE_MS = 60_000;
 /** Where Google reaches the app while it runs as a preview. */
-const PREVIEW_ORIGIN = "https://project--a5a6d024-2676-42ee-a3fb-b7745de88267-dev.lovable.app";
+export const PREVIEW_ORIGIN = "https://project--a5a6d024-2676-42ee-a3fb-b7745de88267-dev.lovable.app";
 const PUSH_PATH = "/api/public/google-calendar/push";
 
 async function admin() {
