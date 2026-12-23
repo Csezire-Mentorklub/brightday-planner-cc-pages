@@ -1,7 +1,6 @@
 # Current tasks
-Calendar and time planning are implemented and checked on phone and desktop.
-All 54 tests pass. Independent review: no critical or high findings.
+Immediate Google conflict detection is built: check before saving, push notifications, live flags, notification center.
+All 69 tests pass. Independent review: no critical or high findings.
 
-Remaining verification:
-- Google consent completion, real event display, new-event conflict updates and disconnect need a user to finish Google consent.
-  The client is linked; the Connect button was checked through opening Google's consent page.
+Remaining verification (needs the owner to reconnect Google Calendar, because the permission changed):
+- A real Google push notification flagging a block, real events on screen, the daily channel renewal, and disconnect stopping the channel.
