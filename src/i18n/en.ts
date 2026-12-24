@@ -308,6 +308,24 @@ export const en = {
   "settings.googlePopup": "Allow pop-ups for this site and try again.",
   "settings.googleFailed": "Connecting Google Calendar didn't work. Please try again.",
   "settings.googleUnavailable": "Google Calendar can't be reached right now.",
+  "settings.password": "Password",
+  "settings.passwordSetHelp":
+    "You signed in with Google, so your account may not have a password yet. Set one to also sign in with your email address and password.",
+  "settings.passwordChangeHelp": "Change the password you use to sign in with your email address.",
+  "settings.currentPassword": "Current password",
+  "settings.confirmPassword": "New password again",
+  "settings.passwordSetBtn": "Set password",
+  "settings.passwordChangeBtn": "Change password",
+  "settings.currentMissing": "Enter your current password.",
+  "settings.currentWrong": "Your current password is wrong.",
+  "settings.passwordMismatch": "The two new passwords don't match.",
+  "settings.passwordSame": "The new password must be different from the current one.",
+  "settings.passwordSaved": "Password saved. You can now sign in with your email address and this password.",
+  "settings.reauthHelp":
+    "For your security we've emailed you a confirmation code. Enter it to save the new password.",
+  "settings.reauthCode": "Confirmation code",
+  "settings.reauthBtn": "Confirm and save",
+  "settings.reauthWrong": "This code is wrong or has expired. Try saving again for a new code.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -132,8 +132,15 @@ function RootComponent() {
   const router = useRouter();
 
   // The one place that reacts to signing in or out; the sign-in gate does the redirecting.
+  // This listener starts before the database client reads a link's sign-in details, so it
+  // also hears the password recovery event.
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
+      // A password reset link signs the visitor in for recovery, wherever it lands.
+      if (event === "PASSWORD_RECOVERY" && router.state.location.pathname !== "/reset-password") {
+        void router.navigate({ to: "/reset-password", replace: true });
+        return;
+      }
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       void router.invalidate();
       if (event !== "SIGNED_OUT") void queryClient.invalidateQueries();

@@ -27,10 +27,15 @@ function Landing() {
   const { t } = useI18n();
   const navigate = useNavigate();
 
-  // Signed-in visitors go straight to their lists.
+  // Signed-in visitors go straight to their lists. A password reset link that lands
+  // here (when the reset page is not an allowed return address) signs the visitor in
+  // for recovery: send them on to choose a new password instead. The root layout also
+  // does this on the recovery event, in case the address was already cleared.
   useEffect(() => {
+    const recovering = window.location.hash.includes("type=recovery");
     void supabase.auth.getSession().then(({ data }) => {
-      if (data.session) void navigate({ to: "/lists", replace: true });
+      if (!data.session) return;
+      void navigate({ to: recovering ? "/reset-password" : "/lists", replace: true });
     });
   }, [navigate]);
 

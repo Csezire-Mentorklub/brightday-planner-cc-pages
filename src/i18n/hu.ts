@@ -311,4 +311,22 @@ export const hu: Dictionary = {
   "settings.googlePopup": "Engedélyezd a felugró ablakokat ezen az oldalon, majd próbáld újra.",
   "settings.googleFailed": "A Google Naptár összekapcsolása nem sikerült. Próbáld újra.",
   "settings.googleUnavailable": "A Google Naptár most nem érhető el.",
+  "settings.password": "Jelszó",
+  "settings.passwordSetHelp":
+    "Google-fiókkal léptél be, így lehet, hogy még nincs jelszavad. Állíts be egyet, hogy az e-mail-címeddel és jelszóval is be tudj lépni.",
+  "settings.passwordChangeHelp": "Itt módosíthatod a jelszót, amellyel az e-mail-címeddel belépsz.",
+  "settings.currentPassword": "Jelenlegi jelszó",
+  "settings.confirmPassword": "Új jelszó még egyszer",
+  "settings.passwordSetBtn": "Jelszó beállítása",
+  "settings.passwordChangeBtn": "Jelszó módosítása",
+  "settings.currentMissing": "Add meg a jelenlegi jelszavad.",
+  "settings.currentWrong": "A jelenlegi jelszó nem jó.",
+  "settings.passwordMismatch": "A két új jelszó nem egyezik.",
+  "settings.passwordSame": "Az új jelszó legyen más, mint a mostani.",
+  "settings.passwordSaved": "A jelszó elmentve. Mostantól az e-mail-címeddel és ezzel a jelszóval is beléphetsz.",
+  "settings.reauthHelp":
+    "A biztonságod érdekében e-mailben küldtünk egy megerősítő kódot. Add meg, és elmentjük az új jelszót.",
+  "settings.reauthCode": "Megerősítő kód",
+  "settings.reauthBtn": "Megerősítés és mentés",
+  "settings.reauthWrong": "Ez a kód hibás vagy lejárt. Mentsd újra, és kérj új kódot.",
 };
