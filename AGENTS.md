@@ -6,29 +6,38 @@
 > published git history (force pushing, or rebasing/amending/squashing pushed
 > commits).
 
-## What still runs on Lovable Cloud
+## Database and authentication
 
-The backend this code talks to is still hosted by Lovable Cloud. These pieces
-cannot be changed from this repository; ask the user to change them in the
-Lovable editor.
+- **Database.** The app uses its own Supabase project; its address and keys
+  are in `.env.local` (never read out or print the secret key). The schema is
+  changed from this repository: add a new, numbered migration in
+  `drizzle/migrations/` and never edit one that has already been applied.
+- **Authentication.** Sign-in runs on the same Supabase project. Google sign-in
+  calls `supabase.auth.signInWithOAuth` and returns to the app's origin, so it
+  also works on a local dev server. The Google provider, the site URL, the
+  allowed redirect URLs (Google return, password reset, email confirmation)
+  and the auth emails are set in that project's Supabase dashboard, not in
+  code.
 
-- **Database.** The Supabase project (`.env`) lives in Lovable Cloud and only
-  Lovable can apply schema changes. Do not add or edit `supabase/migrations/`
-  or `drizzle/`; a schema change has to be made in Lovable and mirrored here.
-- **Authentication settings.** The allowed redirect URLs (password reset, email
-  confirmation), the site URL and the auth emails are configured in Lovable.
-  Google sign-in goes through Lovable's `/~oauth/initiate` broker, which exists
-  only on Lovable hosting, so it returns 404 on a local dev server; sign in with
-  email and password locally.
-- **Hosting, scheduled jobs and email.** The published app, the cron calls to
-  `/api/public/jobs/*` and email sending run on Lovable; they do not pick up
-  code from this repository.
+## What still depends on Lovable
+
+These pieces cannot be changed from this repository alone; ask the user to
+change them in the Lovable editor.
+
+- **Google Calendar.** Calendar connections go through Lovable's connector
+  gateway (`src/integrations/lovable/appUserConnector.ts`,
+  `src/lib/google-calendar.server.ts`).
+- **Email.** The daily summary and the other app emails are sent through
+  Lovable's email API (`@lovable.dev/email-js`).
+- **Hosting and scheduled jobs.** The published app and the cron calls to
+  `/api/public/jobs/*` run on Lovable; they do not pick up code from this
+  repository.
 - **Generated files.** Do not edit a file whose header says it is automatically
-  generated (for example `src/integrations/lovable/index.ts`,
-  `src/integrations/supabase/*`, `src/routeTree.gen.ts`).
+  generated (for example `src/integrations/supabase/*`, `src/routeTree.gen.ts`).
 - **AI gateway and connectors.** Keep model calls on Lovable's gateway, and keep
   `LOVABLE_API_KEY` out of browser code.
-- **Secrets.** Lovable manages them. Do not put secret values in the repo.
+- **Secrets.** Do not put secret values in the repo. `.env.local` is ignored by
+  git and stays that way; Lovable-side secrets are managed in Lovable.
 
 ## Running locally
 

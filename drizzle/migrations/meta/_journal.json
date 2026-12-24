@@ -50,6 +50,13 @@
       "when": 1798064900633,
       "tag": "0006_tie_user_data_to_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798131600000,
+      "tag": "0007_tighten_table_privileges",
+      "breakpoints": true
     }
   ]
 }

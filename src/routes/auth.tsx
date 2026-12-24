@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n, type TranslationKey } from "@/i18n";
-import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -101,12 +100,13 @@ function AuthPage() {
     setError(null);
     setBusy(true);
     try {
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
+      // Supabase sends the browser to Google and back to the app's origin; the
+      // landing page picks up the session from the returned address.
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: window.location.origin },
       });
-      if (result.error) return setError(t("auth.errGoogle"));
-      if (result.redirected) return;
-      await navigate({ to: "/lists", replace: true });
+      if (error) return setError(t("auth.errGoogle"));
     } catch (err) {
       console.error(err);
       setError(t("auth.errGoogle"));
