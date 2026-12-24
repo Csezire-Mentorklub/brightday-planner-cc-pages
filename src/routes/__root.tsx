@@ -15,6 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { useI18n } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
+import { shouldClearCache } from "@/lib/session-cache";
 
 function NotFoundComponent() {
   const { t } = useI18n();
@@ -135,7 +136,13 @@ function RootComponent() {
   // This listener starts before the database client reads a link's sign-in details, so it
   // also hears the password recovery event.
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
+    let currentUserId: string | null = null;
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextUserId = session?.user.id ?? null;
+      // The sign-out button clears the cache itself; an expired session, a sign-out in
+      // another tab or a different person signing in must not leave the last one's data.
+      if (shouldClearCache(event, currentUserId, nextUserId)) queryClient.clear();
+      currentUserId = nextUserId;
       // A password reset link signs the visitor in for recovery, wherever it lands.
       if (event === "PASSWORD_RECOVERY" && router.state.location.pathname !== "/reset-password") {
         void router.navigate({ to: "/reset-password", replace: true });

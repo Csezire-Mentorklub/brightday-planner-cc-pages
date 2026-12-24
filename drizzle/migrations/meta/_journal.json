@@ -71,6 +71,13 @@
       "when": 1798153200000,
       "tag": "0009_restrict_rls_auto_enable",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798164000000,
+      "tag": "0010_own_task_in_occurrences",
+      "breakpoints": true
     }
   ]
 }
