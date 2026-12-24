@@ -57,6 +57,13 @@
       "when": 1798131600000,
       "tag": "0007_tighten_table_privileges",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798142400000,
+      "tag": "0008_revoke_unneeded_privileges",
+      "breakpoints": true
     }
   ]
 }
