@@ -56,6 +56,10 @@ export const en = {
   "auth.errNotConfirmed": "Please confirm your email first. Check your inbox for the link.",
   "auth.errExists": "An account with this email already exists. Try signing in.",
   "auth.errWeak": "This password is too weak or has appeared in a data leak. Choose another one.",
+  "auth.weakLength": "This password is too short. Choose a longer one.",
+  "auth.weakCharacters":
+    "This password is missing a required kind of character, such as a lowercase or uppercase letter, a number or a symbol.",
+  "auth.weakPwned": "This password has appeared in a known data leak. Choose a different one.",
   "auth.errGoogle": "Google sign-in didn't work. Please try again.",
 
   "lists.title": "My lists",

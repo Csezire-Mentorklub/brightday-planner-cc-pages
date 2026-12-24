@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
+import { passwordUpdateOutcome } from "@/lib/password";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -53,8 +54,12 @@ function ResetPassword() {
     const { error: err } = await supabase.auth.updateUser({ password });
     setBusy(false);
     if (err) {
+      const outcome = passwordUpdateOutcome(err);
+      console.warn("Password not saved:", err.code ?? err.status);
       return setError(
-        err.message.toLowerCase().includes("password") ? t("auth.errWeak") : t("common.errorGeneric"),
+        outcome.kind === "error"
+          ? outcome.keys.map((key) => t(key)).join(" ")
+          : t("common.errorGeneric"),
       );
     }
     toast.success(t("auth.passwordUpdated"));

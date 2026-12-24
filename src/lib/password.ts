@@ -25,22 +25,45 @@ export function passwordFormProblem(form: PasswordForm): TranslationKey | null {
   return null;
 }
 
-export type UpdateOutcome = { kind: "needsCode" } | { kind: "error"; key: TranslationKey };
+export type UpdateOutcome = { kind: "needsCode" } | { kind: "error"; keys: TranslationKey[] };
 
-/** How to answer an error from saving the new password. */
+const WEAK_REASON_KEYS: Record<string, TranslationKey> = {
+  length: "auth.weakLength",
+  characters: "auth.weakCharacters",
+  pwned: "auth.weakPwned",
+};
+
+/** The server's own reasons for a rejected password, one message each. */
+export function weakPasswordKeys(reasons: unknown): TranslationKey[] {
+  const keys = Array.isArray(reasons)
+    ? reasons.flatMap((reason) => {
+        const key = typeof reason === "string" ? WEAK_REASON_KEYS[reason] : undefined;
+        return key ? [key] : [];
+      })
+    : [];
+  return keys.length > 0 ? [...new Set(keys)] : ["auth.errWeak"];
+}
+
+/** How to answer an error from saving a new password. */
 export function passwordUpdateOutcome(error: {
   code?: string | undefined;
-  message?: string | undefined;
+  reasons?: unknown;
 }): UpdateOutcome {
-  const code = error.code ?? "";
-  const message = (error.message ?? "").toLowerCase();
-  if (code === "reauthentication_not_valid") return { kind: "error", key: "settings.reauthWrong" };
-  if (code === "reauthentication_needed") return { kind: "needsCode" };
-  if (code === "same_password" || message.includes("different from the old")) {
-    return { kind: "error", key: "settings.passwordSame" };
+  switch (error.code) {
+    case "reauthentication_needed":
+      return { kind: "needsCode" };
+    case "reauthentication_not_valid":
+      return { kind: "error", keys: ["settings.reauthWrong"] };
+    // The server asks for the current password with every change (a Supabase setting).
+    case "current_password_required":
+      return { kind: "error", keys: ["settings.currentMissing"] };
+    case "current_password_mismatch":
+      return { kind: "error", keys: ["settings.currentWrong"] };
+    case "same_password":
+      return { kind: "error", keys: ["settings.passwordSame"] };
+    case "weak_password":
+      return { kind: "error", keys: weakPasswordKeys(error.reasons) };
+    default:
+      return { kind: "error", keys: ["common.errorGeneric"] };
   }
-  if (code === "weak_password" || message.includes("password")) {
-    return { kind: "error", key: "auth.errWeak" };
-  }
-  return { kind: "error", key: "common.errorGeneric" };
 }

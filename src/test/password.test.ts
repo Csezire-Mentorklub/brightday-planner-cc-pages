@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { passwordFormProblem, passwordMode, passwordUpdateOutcome } from "@/lib/password";
+import {
+  passwordFormProblem,
+  passwordMode,
+  passwordUpdateOutcome,
+  weakPasswordKeys,
+} from "@/lib/password";
 
 describe("password mode", () => {
   it("lets Google-only accounts set a first password", () => {
@@ -49,25 +54,51 @@ describe("password update errors", () => {
     });
   });
 
-  it("explains a wrong code, a reused password and a weak password", () => {
+  it("explains a wrong code and a reused password", () => {
     expect(passwordUpdateOutcome({ code: "reauthentication_not_valid" })).toEqual({
       kind: "error",
-      key: "settings.reauthWrong",
+      keys: ["settings.reauthWrong"],
     });
     expect(passwordUpdateOutcome({ code: "same_password" })).toEqual({
       kind: "error",
-      key: "settings.passwordSame",
-    });
-    expect(passwordUpdateOutcome({ code: "weak_password" })).toEqual({
-      kind: "error",
-      key: "auth.errWeak",
+      keys: ["settings.passwordSame"],
     });
   });
 
-  it("falls back to the generic message", () => {
-    expect(passwordUpdateOutcome({ message: "network down" })).toEqual({
+  it("asks for the current password when the server requires it", () => {
+    expect(passwordUpdateOutcome({ code: "current_password_required" })).toEqual({
       kind: "error",
-      key: "common.errorGeneric",
+      keys: ["settings.currentMissing"],
     });
+    expect(passwordUpdateOutcome({ code: "current_password_mismatch" })).toEqual({
+      kind: "error",
+      keys: ["settings.currentWrong"],
+    });
+  });
+
+  it("names each reason the server gives for a weak password", () => {
+    expect(passwordUpdateOutcome({ code: "weak_password", reasons: ["pwned"] })).toEqual({
+      kind: "error",
+      keys: ["auth.weakPwned"],
+    });
+    expect(
+      passwordUpdateOutcome({ code: "weak_password", reasons: ["length", "characters"] }),
+    ).toEqual({ kind: "error", keys: ["auth.weakLength", "auth.weakCharacters"] });
+  });
+
+  it("uses the general weak password message when no known reason is given", () => {
+    expect(passwordUpdateOutcome({ code: "weak_password" })).toEqual({
+      kind: "error",
+      keys: ["auth.errWeak"],
+    });
+    expect(weakPasswordKeys(["something_new"])).toEqual(["auth.errWeak"]);
+  });
+
+  it("does not call other errors a weak password", () => {
+    expect(passwordUpdateOutcome({ code: "unexpected_failure" })).toEqual({
+      kind: "error",
+      keys: ["common.errorGeneric"],
+    });
+    expect(passwordUpdateOutcome({})).toEqual({ kind: "error", keys: ["common.errorGeneric"] });
   });
 });

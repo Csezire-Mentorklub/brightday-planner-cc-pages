@@ -26,7 +26,7 @@ export function PasswordSettings({ email }: { email: string }) {
   const [code, setCode] = useState("");
   const [needsCode, setNeedsCode] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<TranslationKey | null>(null);
+  const [error, setError] = useState<TranslationKey[] | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -53,7 +53,7 @@ export function PasswordSettings({ email }: { email: string }) {
     if (!mode) return;
     setError(null);
     const problem = passwordFormProblem({ mode, current, next, confirm });
-    if (problem) return setError(problem);
+    if (problem) return setError([problem]);
 
     setBusy(true);
     try {
@@ -62,17 +62,26 @@ export function PasswordSettings({ email }: { email: string }) {
           email,
           password: current,
         });
-        if (wrong) return setError("settings.currentWrong");
+        if (wrong) return setError(["settings.currentWrong"]);
       }
 
-      const { error: failed } = await supabase.auth.updateUser(
-        needsCode ? { password: next, nonce: code.trim() } : { password: next },
-      );
+      // The server may require the current password with every change, so send it along.
+      const { error: failed } = await supabase.auth.updateUser({
+        password: next,
+        ...(mode === "change" ? { current_password: current } : {}),
+        ...(needsCode ? { nonce: code.trim() } : {}),
+      });
       if (failed) {
         const outcome = passwordUpdateOutcome(failed);
-        if (outcome.kind === "error") return setError(outcome.key);
+        if (outcome.kind === "error") {
+          // The server's code only (never the password), so a rejection can be explained later.
+          console.warn("Password not saved:", failed.code ?? failed.status);
+          // A Google account that already has a password: ask for it like an email account.
+          if (failed.code === "current_password_required") setMode("change");
+          return setError(outcome.keys);
+        }
         const { error: sendFailed } = await supabase.auth.reauthenticate();
-        if (sendFailed) return setError("common.errorGeneric");
+        if (sendFailed) return setError(["common.errorGeneric"]);
         setNeedsCode(true);
         return;
       }
@@ -82,7 +91,7 @@ export function PasswordSettings({ email }: { email: string }) {
       setMode("change");
     } catch (err) {
       console.error(err);
-      setError("common.errorGeneric");
+      setError(["common.errorGeneric"]);
     } finally {
       setBusy(false);
     }
@@ -174,7 +183,7 @@ export function PasswordSettings({ email }: { email: string }) {
             role="alert"
             className="rounded-xl bg-destructive/10 px-4 py-3 font-semibold text-destructive"
           >
-            {t(error)}
+            {error.map((key) => t(key)).join(" ")}
           </p>
         ) : null}
 

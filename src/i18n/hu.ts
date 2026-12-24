@@ -59,6 +59,10 @@ export const hu: Dictionary = {
   "auth.errNotConfirmed": "Előbb erősítsd meg az e-mail-címed. A linket a postaládádban találod.",
   "auth.errExists": "Ezzel az e-mail-címmel már van fiók. Próbálj belépni!",
   "auth.errWeak": "Ez a jelszó túl gyenge, vagy szerepelt egy adatszivárgásban. Válassz másikat!",
+  "auth.weakLength": "Ez a jelszó túl rövid. Válassz hosszabbat!",
+  "auth.weakCharacters":
+    "Ebből a jelszóból hiányzik egy kötelező karaktertípus, például kisbetű, nagybetű, szám vagy írásjel.",
+  "auth.weakPwned": "Ez a jelszó szerepelt egy ismert adatszivárgásban. Válassz másikat!",
   "auth.errGoogle": "A Google-belépés nem sikerült. Próbáld újra!",
 
   "lists.title": "Listáim",
