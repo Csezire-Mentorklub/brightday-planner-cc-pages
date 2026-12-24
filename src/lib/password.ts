@@ -1,7 +1,33 @@
-// Pure rules for setting or changing the password from the settings page.
+// Rules for a new password (sign-up, settings, reset link) and for answering the
+// server when it refuses one.
 import type { TranslationKey } from "@/i18n";
+import { isPwnedPassword } from "@/lib/pwned";
 
-export const MIN_PASSWORD_LENGTH = 8;
+// Keep these in step with the Supabase project's password requirements
+// (Authentication → Email: minimum length, lowercase + uppercase + digits).
+export const MIN_PASSWORD_LENGTH = 10;
+
+/** What breaks the password rules, or null when it meets them. */
+export function newPasswordProblem(password: string): TranslationKey | null {
+  if (password.length < MIN_PASSWORD_LENGTH) return "auth.weakLength";
+  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
+    return "auth.weakCharacters";
+  }
+  return null;
+}
+
+/**
+ * The rules first, then the data-leak check. A leak check that cannot be made
+ * does not block the password.
+ */
+export async function newPasswordRefusal(
+  password: string,
+  isPwned: (password: string) => Promise<boolean | null> = isPwnedPassword,
+): Promise<TranslationKey | null> {
+  const problem = newPasswordProblem(password);
+  if (problem) return problem;
+  return (await isPwned(password)) === true ? "auth.weakPwned" : null;
+}
 
 /** "set" for accounts made with Google only (no password yet), "change" for email accounts. */
 export type PasswordMode = "set" | "change";
@@ -20,7 +46,8 @@ export interface PasswordForm {
 /** What is wrong with the form before anything is sent, or null when it can be saved. */
 export function passwordFormProblem(form: PasswordForm): TranslationKey | null {
   if (form.mode === "change" && form.current === "") return "settings.currentMissing";
-  if (form.next.length < MIN_PASSWORD_LENGTH) return "auth.passwordMin";
+  const problem = newPasswordProblem(form.next);
+  if (problem) return problem;
   if (form.next !== form.confirm) return "settings.passwordMismatch";
   return null;
 }

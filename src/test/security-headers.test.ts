@@ -20,6 +20,7 @@ describe("contentSecurityPolicy", () => {
       "'self'",
       "https://example-ref.supabase.co",
       "wss://example-ref.supabase.co",
+      "https://api.pwnedpasswords.com",
     ]);
   });
 
@@ -35,6 +36,7 @@ describe("contentSecurityPolicy", () => {
     for (const supabaseUrl of [undefined, "not an address", "http://example-ref.supabase.co"]) {
       expect(directive(contentSecurityPolicy({ supabaseUrl, dev: false }), "connect-src")).toEqual([
         "'self'",
+        "https://api.pwnedpasswords.com",
       ]);
     }
   });

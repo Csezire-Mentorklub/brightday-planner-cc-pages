@@ -53,15 +53,15 @@ export const hu: Dictionary = {
   "auth.newPassword": "Új jelszó",
   "auth.setNewPassword": "Új jelszó beállítása",
   "auth.passwordUpdated": "A jelszavad megváltozott.",
-  "auth.passwordMin": "Legalább 8 karakter legyen.",
+  "auth.passwordMin": "Legalább 10 karakter, benne kisbetű, nagybetű és szám.",
   "auth.invalidLink": "Ez a link érvénytelen vagy lejárt. Kérj egy újat!",
   "auth.errInvalid": "Hibás e-mail-cím vagy jelszó.",
   "auth.errNotConfirmed": "Előbb erősítsd meg az e-mail-címed. A linket a postaládádban találod.",
   "auth.errExists": "Ezzel az e-mail-címmel már van fiók. Próbálj belépni!",
   "auth.errWeak": "Ez a jelszó túl gyenge, vagy szerepelt egy adatszivárgásban. Válassz másikat!",
-  "auth.weakLength": "Ez a jelszó túl rövid. Válassz hosszabbat!",
+  "auth.weakLength": "Ez a jelszó túl rövid: legalább 10 karakter legyen.",
   "auth.weakCharacters":
-    "Ebből a jelszóból hiányzik egy kötelező karaktertípus, például kisbetű, nagybetű, szám vagy írásjel.",
+    "A jelszóban legyen kisbetű, nagybetű és szám is.",
   "auth.weakPwned": "Ez a jelszó szerepelt egy ismert adatszivárgásban. Válassz másikat!",
   "auth.errGoogle": "A Google-belépés nem sikerült. Próbáld újra!",
 

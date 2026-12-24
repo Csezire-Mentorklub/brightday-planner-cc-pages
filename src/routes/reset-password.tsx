@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
-import { passwordUpdateOutcome } from "@/lib/password";
+import { MIN_PASSWORD_LENGTH, newPasswordRefusal, passwordUpdateOutcome } from "@/lib/password";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -48,9 +48,13 @@ function ResetPassword() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (password.length < 8) return setError(t("auth.passwordMin"));
     setBusy(true);
     setError(null);
+    const refusal = await newPasswordRefusal(password);
+    if (refusal) {
+      setBusy(false);
+      return setError(t(refusal));
+    }
     const { error: err } = await supabase.auth.updateUser({ password });
     setBusy(false);
     if (err) {
@@ -80,7 +84,10 @@ function ResetPassword() {
           </p>
         ) : state === "invalid" ? (
           <>
-            <p role="alert" className="mt-3 rounded-xl bg-destructive/10 px-4 py-3 font-semibold text-destructive">
+            <p
+              role="alert"
+              className="mt-3 rounded-xl bg-destructive/10 px-4 py-3 font-semibold text-destructive"
+            >
               {t("auth.invalidLink")}
             </p>
             <Link
@@ -101,7 +108,7 @@ function ResetPassword() {
                 type="password"
                 autoComplete="new-password"
                 required
-                minLength={8}
+                minLength={MIN_PASSWORD_LENGTH}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className={fieldClass}
@@ -109,7 +116,10 @@ function ResetPassword() {
               <p className="text-sm text-muted-foreground">{t("auth.passwordMin")}</p>
             </div>
             {error ? (
-              <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 font-semibold text-destructive">
+              <p
+                role="alert"
+                className="rounded-xl bg-destructive/10 px-4 py-3 font-semibold text-destructive"
+              >
                 {error}
               </p>
             ) : null}

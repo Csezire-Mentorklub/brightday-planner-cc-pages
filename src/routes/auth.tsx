@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
+import { MIN_PASSWORD_LENGTH, newPasswordRefusal, weakPasswordKeys } from "@/lib/password";
 import { cn } from "@/lib/utils";
 
 type Mode = "signin" | "signup" | "forgot";
@@ -20,9 +21,15 @@ export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
       { title: "Sign in — Teendők" },
-      { name: "description", content: "Sign in or create a free Teendők account with email or Google." },
+      {
+        name: "description",
+        content: "Sign in or create a free Teendők account with email or Google.",
+      },
       { property: "og:title", content: "Sign in — Teendők" },
-      { property: "og:description", content: "Sign in or create a free Teendők account with email or Google." },
+      {
+        property: "og:description",
+        content: "Sign in or create a free Teendők account with email or Google.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -72,13 +79,25 @@ function AuthPage() {
         if (err) return setError(t(errorKey(err.message)));
         await navigate({ to: "/lists", replace: true });
       } else if (mode === "signup") {
-        if (password.length < 8) return setError(t("auth.passwordMin"));
+        const refusal = await newPasswordRefusal(password);
+        if (refusal) return setError(t(refusal));
         const { data, error: err } = await supabase.auth.signUp({
           email,
           password,
           options: { emailRedirectTo: window.location.origin },
         });
-        if (err) return setError(t(errorKey(err.message)));
+        if (err) {
+          // The server names why it refused the password; say exactly that.
+          if (err.code === "weak_password") {
+            const reasons = "reasons" in err ? err.reasons : undefined;
+            return setError(
+              weakPasswordKeys(reasons)
+                .map((key) => t(key))
+                .join(" "),
+            );
+          }
+          return setError(t(errorKey(err.message)));
+        }
         if (data.session) await navigate({ to: "/lists", replace: true });
         else setNotice("confirm");
       } else {
@@ -200,7 +219,7 @@ function AuthPage() {
                     type="password"
                     autoComplete={mode === "signin" ? "current-password" : "new-password"}
                     required
-                    minLength={mode === "signup" ? 8 : undefined}
+                    minLength={mode === "signup" ? MIN_PASSWORD_LENGTH : undefined}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className={fieldClass}

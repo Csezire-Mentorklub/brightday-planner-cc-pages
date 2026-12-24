@@ -23,8 +23,8 @@ describe("password form", () => {
   const ok = {
     mode: "change" as const,
     current: "old-secret",
-    next: "new-secret",
-    confirm: "new-secret",
+    next: "New-secret-42",
+    confirm: "New-secret-42",
   };
 
   it("accepts a valid form", () => {
@@ -36,14 +36,16 @@ describe("password form", () => {
     expect(passwordFormProblem({ ...ok, mode: "set", current: "" })).toBeNull();
   });
 
-  it("needs at least 8 characters", () => {
-    expect(passwordFormProblem({ ...ok, next: "short", confirm: "short" })).toBe(
-      "auth.passwordMin",
+  it("applies the new-password rules", () => {
+    expect(passwordFormProblem({ ...ok, next: "Short1", confirm: "Short1" })).toBe(
+      "auth.weakLength",
     );
   });
 
   it("needs both new passwords to match", () => {
-    expect(passwordFormProblem({ ...ok, confirm: "new-secreT" })).toBe("settings.passwordMismatch");
+    expect(passwordFormProblem({ ...ok, confirm: "New-secret-43" })).toBe(
+      "settings.passwordMismatch",
+    );
   });
 });
 

@@ -3,9 +3,12 @@
 // Scripts are limited to the app's own address. Inline scripts are still allowed
 // because server rendering writes its hydration data inline; moving to per-request
 // nonces would remove 'unsafe-inline'. The page may not be framed by any other
-// site, and it may only talk to its own server and its own Supabase project.
+// site, and it may only talk to its own server, its own Supabase project and Have
+// I Been Pwned (the data-leak check in pwned.ts).
 // There is deliberately no Cross-Origin-Opener-Policy: the Google Calendar consent
 // window hands its result back through window.opener.
+
+import { PWNED_RANGE_URL } from "@/lib/pwned";
 
 /** The Supabase project's address and its realtime (websocket) twin, or nothing. */
 function supabaseOrigins(supabaseUrl: string | undefined): string[] {
@@ -23,7 +26,11 @@ export function contentSecurityPolicy(options: {
   supabaseUrl?: string | undefined;
   dev: boolean;
 }): string {
-  const connect = ["'self'", ...supabaseOrigins(options.supabaseUrl)];
+  const connect = [
+    "'self'",
+    ...supabaseOrigins(options.supabaseUrl),
+    new URL(PWNED_RANGE_URL).origin,
+  ];
   // The dev server's hot reload and devtools talk over local websockets.
   if (options.dev) connect.push("ws://localhost:*", "ws://127.0.0.1:*");
   const directives: Record<string, string[]> = {

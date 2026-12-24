@@ -50,15 +50,15 @@ export const en = {
   "auth.newPassword": "New password",
   "auth.setNewPassword": "Set new password",
   "auth.passwordUpdated": "Your password has been updated.",
-  "auth.passwordMin": "Use at least 8 characters.",
+  "auth.passwordMin": "At least 10 characters, with a lowercase letter, an uppercase letter and a number.",
   "auth.invalidLink": "This reset link is invalid or has expired. Request a new one.",
   "auth.errInvalid": "Wrong email or password.",
   "auth.errNotConfirmed": "Please confirm your email first. Check your inbox for the link.",
   "auth.errExists": "An account with this email already exists. Try signing in.",
   "auth.errWeak": "This password is too weak or has appeared in a data leak. Choose another one.",
-  "auth.weakLength": "This password is too short. Choose a longer one.",
+  "auth.weakLength": "This password is too short: use at least 10 characters.",
   "auth.weakCharacters":
-    "This password is missing a required kind of character, such as a lowercase or uppercase letter, a number or a symbol.",
+    "This password needs a lowercase letter, an uppercase letter and a number.",
   "auth.weakPwned": "This password has appeared in a known data leak. Choose a different one.",
   "auth.errGoogle": "Google sign-in didn't work. Please try again.",
 

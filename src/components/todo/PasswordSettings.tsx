@@ -9,6 +9,7 @@ import { useI18n, type TranslationKey } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import {
   MIN_PASSWORD_LENGTH,
+  newPasswordRefusal,
   passwordFormProblem,
   passwordMode,
   passwordUpdateOutcome,
@@ -57,6 +58,9 @@ export function PasswordSettings({ email }: { email: string }) {
 
     setBusy(true);
     try {
+      const refusal = await newPasswordRefusal(next);
+      if (refusal) return setError([refusal]);
+
       if (mode === "change" && !needsCode) {
         const { error: wrong } = await supabase.auth.signInWithPassword({
           email,
