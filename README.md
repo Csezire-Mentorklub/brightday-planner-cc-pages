@@ -61,6 +61,6 @@ bun run preview    # the built app at http://localhost:8080/brightday-planner-cc
 
 - **Page:** every push to `main` runs `.github/workflows/pages.yml` (tests, build, Pages deploy).
 - **Edge Functions:** `bun run build:functions` bundles them into `supabase/functions/<name>/index.js`;
-  then `bunx supabase functions deploy --use-api --project-ref <ref>` uploads them (after
-  `bunx supabase login`). Their settings are in `supabase/config.toml`.
+  then `bun x supabase functions deploy --use-api --remote=<ref>` uploads them (after
+  `bun x supabase login`). Their settings are in `supabase/config.toml`.
 - **Schema and schedule:** numbered migrations in `drizzle/migrations/`.

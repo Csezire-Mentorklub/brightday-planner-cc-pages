@@ -4,7 +4,7 @@
 // imported from src/ through the @ alias, so they live in one place.
 //
 //   bun run build:functions
-//   bunx supabase functions deploy --use-api   (see README.md)
+//   bun x supabase functions deploy --use-api --remote=<ref>   (see README.md)
 import path from "node:path";
 
 import { build } from "esbuild";
