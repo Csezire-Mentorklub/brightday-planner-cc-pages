@@ -111,7 +111,9 @@ function check({ error }: { error: unknown }) {
 }
 
 // Lists
-export async function createList(input: Pick<TablesInsert<"lists">, "name" | "color" | "icon" | "position">) {
+export async function createList(
+  input: Pick<TablesInsert<"lists">, "name" | "color" | "icon" | "position">,
+) {
   check(await supabase.from("lists").insert(input));
 }
 export async function updateList(input: { id: string; patch: TablesUpdate<"lists"> }) {
@@ -206,7 +208,12 @@ export async function updateTask(input: {
 
   if (repeat) {
     if (series) {
-      check(await supabase.from("task_series").update({ ...repeat, active: true }).eq("id", series.id));
+      check(
+        await supabase
+          .from("task_series")
+          .update({ ...repeat, active: true })
+          .eq("id", series.id),
+      );
     } else {
       patch.series_id = await insertSeries(repeat);
     }
@@ -230,7 +237,11 @@ export async function updateTask(input: {
   check(await supabase.from("tasks").update(patch).eq("id", task.id));
 }
 
-async function advance(task: TaskWithSubtasks, outcome: "completed" | "skipped", next: string | null) {
+async function advance(
+  task: TaskWithSubtasks,
+  outcome: "completed" | "skipped",
+  next: string | null,
+) {
   if (!task.deadline_date) return;
   check(
     await supabase.rpc("advance_recurring_task", {
@@ -278,7 +289,9 @@ export async function deleteTask(id: string) {
 }
 
 // Subtasks
-export async function createSubtask(input: Pick<TablesInsert<"subtasks">, "task_id" | "title" | "position">) {
+export async function createSubtask(
+  input: Pick<TablesInsert<"subtasks">, "task_id" | "title" | "position">,
+) {
   check(await supabase.from("subtasks").insert(input));
 }
 export async function updateSubtask(input: { id: string; patch: TablesUpdate<"subtasks"> }) {
@@ -378,28 +391,18 @@ export const planTasksQuery = queryOptions({
 
 export type BlockInput = Pick<
   TablesInsert<"time_blocks">,
-  "task_id" | "subtask_id" | "start_at" | "end_at" | "google_conflict_at"
+  "task_id" | "subtask_id" | "start_at" | "end_at"
 >;
 
 export async function createBlocks(blocks: BlockInput[]) {
   if (blocks.length === 0) return;
   check(await supabase.from("time_blocks").insert(blocks));
 }
-export async function moveBlock(input: {
-  id: string;
-  start_at: string;
-  end_at: string;
-  /** When the new time knowingly overlaps a Google Calendar event; null when it does not. */
-  google_conflict_at: string | null;
-}) {
+export async function moveBlock(input: { id: string; start_at: string; end_at: string }) {
   check(
     await supabase
       .from("time_blocks")
-      .update({
-        start_at: input.start_at,
-        end_at: input.end_at,
-        google_conflict_at: input.google_conflict_at,
-      })
+      .update({ start_at: input.start_at, end_at: input.end_at })
       .eq("id", input.id),
   );
 }

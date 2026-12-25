@@ -6,21 +6,13 @@ import { Bell, CalendarDays, Settings } from "lucide-react";
 import { LogoMark } from "@/components/todo/Logo";
 import { hasStoredLang, setLang, useI18n } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
-import { buildConflictNotices, buildNotices, countUnread } from "@/lib/notifications";
-import { startOfDay } from "@/lib/planner";
+import { buildNotices, countUnread } from "@/lib/notifications";
 import { clockOf } from "@/lib/recurrence";
 import { rollMissed } from "@/lib/recurrence-sync";
-import {
-  openTasksQuery,
-  profileQuery,
-  upcomingBlocksQuery,
-  updateProfile,
-} from "@/lib/todo-data";
+import { openTasksQuery, profileQuery, updateProfile } from "@/lib/todo-data";
 
-// Everything under this folder needs a signed-in user. The session lives in the
-// browser, so this part of the app is not rendered on the server.
+// Everything under this folder needs a signed-in user; the session lives in the browser.
 export const Route = createFileRoute("/_authenticated")({
-  ssr: false,
   beforeLoad: async () => {
     const { data } = await supabase.auth.getUser();
     if (!data.user) throw redirect({ to: "/auth" });
@@ -41,16 +33,9 @@ function NotificationBell() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const { data: blocks } = useQuery(
-    upcomingBlocksQuery(startOfDay(now.getTime()).toISOString()),
-  );
-
   const unread =
     profile && openTasks
-      ? countUnread(
-          [...buildNotices(openTasks, now), ...buildConflictNotices(blocks ?? [], now)],
-          profile.notifications_seen_at,
-        )
+      ? countUnread(buildNotices(openTasks, now), profile.notifications_seen_at)
       : 0;
 
   return (
@@ -76,30 +61,6 @@ function AppLayout() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const { data: profile } = useQuery(profileQuery);
-  const { userId } = Route.useRouteContext();
-
-  // A conflict flag set in the background (after a Google notification) shows up right
-  // away: our own data tells the page that a planned block changed.
-  useEffect(() => {
-    let timer: number | undefined;
-    const channel = supabase
-      .channel(`blocks-${userId}-${Math.random().toString(36).slice(2)}`)
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "time_blocks", filter: `user_id=eq.${userId}` },
-        () => {
-          window.clearTimeout(timer);
-          timer = window.setTimeout(() => {
-            void queryClient.invalidateQueries({ queryKey: ["todo", "blocks"] });
-          }, 400);
-        },
-      )
-      .subscribe();
-    return () => {
-      window.clearTimeout(timer);
-      void supabase.removeChannel(channel);
-    };
-  }, [queryClient, userId]);
 
   // Repeating tasks set to "skip to the next one": move past missed occurrences.
   useEffect(() => {

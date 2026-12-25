@@ -1,32 +1,46 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
-//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
-//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
-// Never set ssr.external or resolve.external: the Worker has no runtime module resolution, so
-// the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
-// hosting already compresses at the edge.
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+// A static single-page app for GitHub Pages: TanStack Router with file-based routes,
+// React and Tailwind. There is no server build; server work runs in Supabase Edge
+// Functions (supabase/functions-src, bundled by scripts/build-functions.ts).
 import path from "node:path";
 
-import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig, loadEnv, type Plugin } from "vite";
+import tsConfigPaths from "vite-tsconfig-paths";
 
-const entities = path.resolve(process.cwd(), "node_modules/entities");
+import { securityMetaTags } from "./src/lib/security-headers";
 
-export default defineConfig({
-  vite: {
+/** The Pages address is https://<owner>.github.io/<repo>/, so the build lives under /<repo>/. */
+const PAGES_BASE = "/brightday-planner-cc-pages/";
+
+/** Writes the security rules into index.html (Pages sends no headers of our choosing). */
+function securityMeta(supabaseUrl: string | undefined): Plugin {
+  return {
+    name: "brightday-security-meta",
+    apply: "build",
+    transformIndexHtml: (html) =>
+      html.replace("<!-- security-meta -->", securityMetaTags({ supabaseUrl })),
+  };
+}
+
+export default defineConfig(({ command, mode }) => {
+  const env = loadEnv(mode, process.cwd(), "");
+  return {
+    // BASE_PATH="/" builds for a custom domain at the root.
+    base: env["BASE_PATH"] ?? (command === "build" ? PAGES_BASE : "/"),
+    plugins: [
+      tanstackRouter({ target: "react", autoCodeSplitting: true }),
+      react(),
+      tailwindcss(),
+      tsConfigPaths(),
+      securityMeta(env["VITE_SUPABASE_URL"]),
+    ],
     resolve: {
-      // The email renderer needs this exact copy of "entities"; match the root name exactly.
-      alias: [
-        { find: "entities/lib/decode.js", replacement: path.join(entities, "lib/decode.js") },
-        { find: "entities/lib/encode.js", replacement: path.join(entities, "lib/encode.js") },
-        { find: /^entities$/, replacement: entities },
-      ],
+      alias: { "@": path.resolve(process.cwd(), "src") },
+      dedupe: ["react", "react-dom", "@tanstack/react-router", "@tanstack/react-query"],
     },
-  },
-  tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
-    server: { entry: "server" },
-  },
+    server: { host: "::", port: 8080, strictPort: true },
+    preview: { port: 8080 },
+  };
 });

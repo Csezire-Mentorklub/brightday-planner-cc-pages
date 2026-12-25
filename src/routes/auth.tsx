@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
+import { appUrl } from "@/lib/app-url";
 import { MIN_PASSWORD_LENGTH, newPasswordRefusal, weakPasswordKeys } from "@/lib/password";
 import { cn } from "@/lib/utils";
 
@@ -84,7 +85,7 @@ function AuthPage() {
         const { data, error: err } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin },
+          options: { emailRedirectTo: appUrl() },
         });
         if (err) {
           // The server names why it refused the password; say exactly that.
@@ -102,7 +103,7 @@ function AuthPage() {
         else setNotice("confirm");
       } else {
         const { error: err } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/reset-password`,
+          redirectTo: appUrl("reset-password"),
         });
         if (err) return setError(t("common.errorGeneric"));
         setNotice("reset");
@@ -119,11 +120,11 @@ function AuthPage() {
     setError(null);
     setBusy(true);
     try {
-      // Supabase sends the browser to Google and back to the app's origin; the
+      // Supabase sends the browser to Google and back to the app's address; the
       // landing page picks up the session from the returned address.
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: window.location.origin },
+        options: { redirectTo: appUrl() },
       });
       if (error) return setError(t("auth.errGoogle"));
     } catch (err) {

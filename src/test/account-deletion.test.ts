@@ -1,82 +1,97 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { safeInlineJson } from "@/lib/inline-json";
+import { deleteAccountData } from "../../supabase/functions-src/lib/account-deletion";
+import { deleteAccountHandler } from "../../supabase/functions-src/lib/handlers";
 
-const mocks = vi.hoisted(() => ({
-  disconnect: vi.fn(),
-  deleteUser: vi.fn(),
-  userFrom: vi.fn(),
-  adminFrom: vi.fn(),
-}));
+const USER = "00000000-0000-4000-8000-000000000001";
 
-vi.mock("@tanstack/react-start", () => ({
-  createServerFn: () => {
-    const builder = {
-      middleware: () => builder,
-      handler: (handler: unknown) => handler,
-    };
-    return builder;
-  },
-}));
-vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/lib/google-calendar.server", () => ({
-  disconnectGoogleCalendarFor: mocks.disconnect,
-}));
-vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: {
-    from: mocks.adminFrom,
-    auth: { admin: { deleteUser: mocks.deleteUser } },
-  },
-}));
-
-import { deleteAccount } from "@/lib/account.functions";
-
-type DeleteAccountHandler = (input: {
-  context: { userId: string; supabase: { from: typeof mocks.userFrom } };
-}) => Promise<{ ok: boolean }>;
-
-function successfulDeleteQuery() {
-  return { delete: () => ({ eq: vi.fn().mockResolvedValue({ error: null }) }) };
-}
-
-describe("account deletion when Google disconnect fails", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.userFrom.mockImplementation(successfulDeleteQuery);
-    mocks.adminFrom.mockImplementation(successfulDeleteQuery);
-    mocks.deleteUser.mockResolvedValue({ error: null });
-    mocks.disconnect.mockRejectedValue(new Error("Gateway unavailable"));
-  });
-
-  it("logs the failure, removes local rows and deletes the account", async () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const handler = deleteAccount as unknown as DeleteAccountHandler;
-    await expect(
-      handler({
-        context: {
-          userId: "00000000-0000-4000-8000-000000000001",
-          supabase: { from: mocks.userFrom },
+/** A stand-in admin client recording what was deleted. */
+function fakeAdmin(
+  options: { profile?: boolean; deleteError?: string; tokenUser?: string | null } = {},
+) {
+  const deleted: string[] = [];
+  const deleteUser = vi.fn().mockResolvedValue({ error: null });
+  const client = {
+    from: (table: string) => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: () =>
+            Promise.resolve({ data: options.profile === false ? null : { id: USER }, error: null }),
+        }),
+      }),
+      delete: () => ({
+        eq: () => {
+          deleted.push(table);
+          return Promise.resolve({
+            error: options.deleteError === table ? { message: "refused" } : null,
+          });
         },
       }),
-    ).resolves.toEqual({ ok: true });
+    }),
+    auth: {
+      getUser: vi
+        .fn()
+        .mockResolvedValue(
+          options.tokenUser === null
+            ? { data: { user: null }, error: { message: "bad token" } }
+            : { data: { user: { id: options.tokenUser ?? USER } }, error: null },
+        ),
+      admin: { deleteUser },
+    },
+  };
+  return { client: client as never, deleted, deleteUser };
+}
 
-    expect(log).toHaveBeenCalledWith(
-      "deleteAccount: disconnecting Google Calendar failed",
-      expect.any(Error),
-    );
-    expect(mocks.adminFrom).toHaveBeenCalledWith("app_user_connections");
-    expect(mocks.adminFrom).toHaveBeenCalledWith("google_calendar_channels");
-    expect(mocks.deleteUser).toHaveBeenCalledWith("00000000-0000-4000-8000-000000000001");
+describe("account deletion", () => {
+  it("removes lists and repeat rules, then the account", async () => {
+    const { client, deleted, deleteUser } = fakeAdmin();
+    await expect(deleteAccountData(client, USER)).resolves.toBe("deleted");
+    expect(deleted).toEqual(["lists", "task_series"]);
+    expect(deleteUser).toHaveBeenCalledWith(USER);
+  });
+
+  it("does nothing for an account that is already gone", async () => {
+    const { client, deleted, deleteUser } = fakeAdmin({ profile: false });
+    await expect(deleteAccountData(client, USER)).resolves.toBe("gone");
+    expect(deleted).toEqual([]);
+    expect(deleteUser).not.toHaveBeenCalled();
+  });
+
+  it("keeps the account when its data could not be removed", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { client, deleteUser } = fakeAdmin({ deleteError: "lists" });
+    await expect(deleteAccountData(client, USER)).resolves.toBe("failed");
+    expect(deleteUser).not.toHaveBeenCalled();
     log.mockRestore();
   });
 });
 
-describe("inline OAuth JSON", () => {
-  it("escapes every less-than sign without changing the parsed value", () => {
-    const value = { error: '</script><script>alert("x")</script>' };
-    const serialized = safeInlineJson(value);
-    expect(serialized).not.toContain("<");
-    expect(serialized).toContain("\\u003c/script>");
-    expect(JSON.parse(serialized)).toEqual(value);
+describe("the delete-account function", () => {
+  const post = (headers: Record<string, string> = {}) =>
+    new Request("https://ref.supabase.co/functions/v1/delete-account", { method: "POST", headers });
+
+  it("answers the browser's preflight and refuses other methods", async () => {
+    const handler = deleteAccountHandler({}, fakeAdmin().client);
+    const preflight = await handler(
+      new Request("https://x/functions/v1/delete-account", { method: "OPTIONS" }),
+    );
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect((await handler(new Request("https://x/functions/v1/delete-account"))).status).toBe(405);
+  });
+
+  it("refuses a call without a valid sign-in token", async () => {
+    const { client, deleteUser } = fakeAdmin({ tokenUser: null });
+    const handler = deleteAccountHandler({}, client);
+    expect((await handler(post())).status).toBe(401);
+    expect((await handler(post({ Authorization: "Bearer forged" }))).status).toBe(401);
+    expect(deleteUser).not.toHaveBeenCalled();
+  });
+
+  it("deletes the account the token belongs to", async () => {
+    const { client, deleteUser } = fakeAdmin();
+    const response = await deleteAccountHandler({}, client)(post({ Authorization: "Bearer t" }));
+    expect(response.status).toBe(200);
+    expect(deleteUser).toHaveBeenCalledWith(USER);
   });
 });

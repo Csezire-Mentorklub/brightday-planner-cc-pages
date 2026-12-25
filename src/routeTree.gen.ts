@@ -13,16 +13,12 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticated/calendar'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedListsIndexRouteImport } from './routes/_authenticated/lists.index'
 import { Route as AuthenticatedListsListIdRouteImport } from './routes/_authenticated/lists.$listId'
-import { Route as ApiOauthGoogleReturnRouteImport } from './routes/api/oauth/google/return'
-import { Route as ApiPublicGoogleCalendarPushRouteImport } from './routes/api/public/google-calendar/push'
-import { Route as ApiPublicJobsDailySummaryRouteImport } from './routes/api/public/jobs/daily-summary'
-import { Route as ApiPublicJobsGoogleCalendarChannelsRouteImport } from './routes/api/public/jobs/google-calendar-channels'
-import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -41,6 +37,11 @@ const AuthRoute = AuthRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UnsubscribeRoute = UnsubscribeRouteImport.update({
+  id: '/unsubscribe',
+  path: '/unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedCalendarRoute = AuthenticatedCalendarRouteImport.update({
@@ -70,65 +71,28 @@ const AuthenticatedListsListIdRoute =
     path: '/lists/$listId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const ApiOauthGoogleReturnRoute = ApiOauthGoogleReturnRouteImport.update({
-  id: '/api/oauth/google/return',
-  path: '/api/oauth/google/return',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicGoogleCalendarPushRoute =
-  ApiPublicGoogleCalendarPushRouteImport.update({
-    id: '/api/public/google-calendar/push',
-    path: '/api/public/google-calendar/push',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicJobsDailySummaryRoute =
-  ApiPublicJobsDailySummaryRouteImport.update({
-    id: '/api/public/jobs/daily-summary',
-    path: '/api/public/jobs/daily-summary',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicJobsGoogleCalendarChannelsRoute =
-  ApiPublicJobsGoogleCalendarChannelsRouteImport.update({
-    id: '/api/public/jobs/google-calendar-channels',
-    path: '/api/public/jobs/google-calendar-channels',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const LovableEmailTransactionalPreviewRoute =
-  LovableEmailTransactionalPreviewRouteImport.update({
-    id: '/lovable/email/transactional/preview',
-    path: '/lovable/email/transactional/preview',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/lists/$listId': typeof AuthenticatedListsListIdRoute
   '/lists/': typeof AuthenticatedListsIndexRoute
-  '/api/oauth/google/return': typeof ApiOauthGoogleReturnRoute
-  '/api/public/google-calendar/push': typeof ApiPublicGoogleCalendarPushRoute
-  '/api/public/jobs/daily-summary': typeof ApiPublicJobsDailySummaryRoute
-  '/api/public/jobs/google-calendar-channels': typeof ApiPublicJobsGoogleCalendarChannelsRoute
-  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/lists/$listId': typeof AuthenticatedListsListIdRoute
   '/lists': typeof AuthenticatedListsIndexRoute
-  '/api/oauth/google/return': typeof ApiOauthGoogleReturnRoute
-  '/api/public/google-calendar/push': typeof ApiPublicGoogleCalendarPushRoute
-  '/api/public/jobs/daily-summary': typeof ApiPublicJobsDailySummaryRoute
-  '/api/public/jobs/google-calendar-channels': typeof ApiPublicJobsGoogleCalendarChannelsRoute
-  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -136,16 +100,12 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/_authenticated/calendar': typeof AuthenticatedCalendarRoute
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/lists/$listId': typeof AuthenticatedListsListIdRoute
   '/_authenticated/lists/': typeof AuthenticatedListsIndexRoute
-  '/api/oauth/google/return': typeof ApiOauthGoogleReturnRoute
-  '/api/public/google-calendar/push': typeof ApiPublicGoogleCalendarPushRoute
-  '/api/public/jobs/daily-summary': typeof ApiPublicJobsDailySummaryRoute
-  '/api/public/jobs/google-calendar-channels': typeof ApiPublicJobsGoogleCalendarChannelsRoute
-  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -153,47 +113,35 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/reset-password'
+    | '/unsubscribe'
     | '/calendar'
     | '/notifications'
     | '/settings'
     | '/lists/$listId'
     | '/lists/'
-    | '/api/oauth/google/return'
-    | '/api/public/google-calendar/push'
-    | '/api/public/jobs/daily-summary'
-    | '/api/public/jobs/google-calendar-channels'
-    | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
     | '/reset-password'
+    | '/unsubscribe'
     | '/calendar'
     | '/notifications'
     | '/settings'
     | '/lists/$listId'
     | '/lists'
-    | '/api/oauth/google/return'
-    | '/api/public/google-calendar/push'
-    | '/api/public/jobs/daily-summary'
-    | '/api/public/jobs/google-calendar-channels'
-    | '/lovable/email/transactional/preview'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
     | '/reset-password'
+    | '/unsubscribe'
     | '/_authenticated/calendar'
     | '/_authenticated/notifications'
     | '/_authenticated/settings'
     | '/_authenticated/lists/$listId'
     | '/_authenticated/lists/'
-    | '/api/oauth/google/return'
-    | '/api/public/google-calendar/push'
-    | '/api/public/jobs/daily-summary'
-    | '/api/public/jobs/google-calendar-channels'
-    | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -201,11 +149,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
-  ApiOauthGoogleReturnRoute: typeof ApiOauthGoogleReturnRoute
-  ApiPublicGoogleCalendarPushRoute: typeof ApiPublicGoogleCalendarPushRoute
-  ApiPublicJobsDailySummaryRoute: typeof ApiPublicJobsDailySummaryRoute
-  ApiPublicJobsGoogleCalendarChannelsRoute: typeof ApiPublicJobsGoogleCalendarChannelsRoute
-  LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
+  UnsubscribeRoute: typeof UnsubscribeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -236,6 +180,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/unsubscribe': {
+      id: '/unsubscribe'
+      path: '/unsubscribe'
+      fullPath: '/unsubscribe'
+      preLoaderRoute: typeof UnsubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/calendar': {
@@ -273,41 +224,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedListsListIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/api/oauth/google/return': {
-      id: '/api/oauth/google/return'
-      path: '/api/oauth/google/return'
-      fullPath: '/api/oauth/google/return'
-      preLoaderRoute: typeof ApiOauthGoogleReturnRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/google-calendar/push': {
-      id: '/api/public/google-calendar/push'
-      path: '/api/public/google-calendar/push'
-      fullPath: '/api/public/google-calendar/push'
-      preLoaderRoute: typeof ApiPublicGoogleCalendarPushRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/jobs/daily-summary': {
-      id: '/api/public/jobs/daily-summary'
-      path: '/api/public/jobs/daily-summary'
-      fullPath: '/api/public/jobs/daily-summary'
-      preLoaderRoute: typeof ApiPublicJobsDailySummaryRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/jobs/google-calendar-channels': {
-      id: '/api/public/jobs/google-calendar-channels'
-      path: '/api/public/jobs/google-calendar-channels'
-      fullPath: '/api/public/jobs/google-calendar-channels'
-      preLoaderRoute: typeof ApiPublicJobsGoogleCalendarChannelsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/lovable/email/transactional/preview': {
-      id: '/lovable/email/transactional/preview'
-      path: '/lovable/email/transactional/preview'
-      fullPath: '/lovable/email/transactional/preview'
-      preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -335,23 +251,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
-  ApiOauthGoogleReturnRoute: ApiOauthGoogleReturnRoute,
-  ApiPublicGoogleCalendarPushRoute: ApiPublicGoogleCalendarPushRoute,
-  ApiPublicJobsDailySummaryRoute: ApiPublicJobsDailySummaryRoute,
-  ApiPublicJobsGoogleCalendarChannelsRoute:
-    ApiPublicJobsGoogleCalendarChannelsRoute,
-  LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
+  UnsubscribeRoute: UnsubscribeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

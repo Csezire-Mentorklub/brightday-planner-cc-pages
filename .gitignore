@@ -30,3 +30,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Edge Function bundles (bun run build:functions)
+supabase/functions/*/index.js
+supabase/.temp

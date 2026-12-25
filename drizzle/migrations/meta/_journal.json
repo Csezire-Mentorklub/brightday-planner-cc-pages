@@ -78,6 +78,20 @@
       "when": 1798164000000,
       "tag": "0010_own_task_in_occurrences",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798250400000,
+      "tag": "0011_schedule_vercel_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798254000000,
+      "tag": "0012_schedule_pages_daily_summary",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { CalendarDays, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 
 import { useI18n } from "@/i18n";
 import { colorClass } from "@/lib/list-style";
@@ -19,18 +19,16 @@ const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
 export interface GridItem extends Interval {
   key: string;
-  kind: "block" | "suggestion" | "event";
+  kind: "block" | "suggestion";
   title: string;
   /** List color name, for tasks. */
   color?: string;
-  flagged?: boolean;
   done?: boolean;
   onClick?: () => void;
 }
 
 export interface GridDay {
   date: Date;
-  allDay: string[];
   items: GridItem[];
   plannedMinutes: number;
   hours: DayHours | undefined;
@@ -43,29 +41,17 @@ function Item({ item, day, style }: { item: GridItem; day: Date; style: React.CS
   const body = (
     <>
       <span className="flex items-start gap-1">
-        {item.flagged ? <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-destructive" /> : null}
-        {item.kind === "event" ? <CalendarDays className="mt-0.5 size-3.5 shrink-0" /> : null}
-        <span className={cn("min-w-0 break-words", !tall && "truncate", item.done && "line-through")}>
+        <span
+          className={cn("min-w-0 break-words", !tall && "truncate", item.done && "line-through")}
+        >
           {item.title}
         </span>
       </span>
       {tall ? <span className="block font-normal opacity-80">{time}</span> : null}
     </>
   );
-  const base =
-    "absolute overflow-hidden rounded-lg px-1.5 py-0.5 text-left text-xs leading-tight";
+  const base = "absolute overflow-hidden rounded-lg px-1.5 py-0.5 text-left text-xs leading-tight";
 
-  if (item.kind === "event") {
-    return (
-      <div
-        style={style}
-        aria-label={`${t("cal.googleEvent", { title: item.title })}, ${time}`}
-        className={cn(base, "border border-border bg-muted font-semibold text-muted-foreground")}
-      >
-        {body}
-      </div>
-    );
-  }
   return (
     <div className={cn(colorClass(item.color ?? ""), "contents")}>
       <button
@@ -83,7 +69,6 @@ function Item({ item, day, style }: { item: GridItem; day: Date; style: React.CS
           item.kind === "suggestion"
             ? "border-2 border-dashed border-(color:--lc) bg-card"
             : "border border-l-4 border-(color:--lc)/30 border-l-(color:--lc) bg-(--lc-soft)",
-          item.flagged && "ring-2 ring-destructive",
           item.done && "opacity-60",
         )}
       >
@@ -131,12 +116,7 @@ export function TimeGrid({
                 key={key}
                 className="sticky top-0 z-20 min-w-0 border-b border-l border-border bg-card px-2 py-2"
               >
-                <p
-                  className={cn(
-                    "truncate text-sm font-black",
-                    key === today && "text-primary",
-                  )}
-                >
+                <p className={cn("truncate text-sm font-black", key === today && "text-primary")}>
                   {week
                     ? `${weekdayName(day.date.getDay(), "short")} ${day.date.getDate()}`
                     : formatDay(day.date)}
@@ -153,15 +133,6 @@ export function TimeGrid({
                     {week ? t("cal.loadShort", { planned, max }) : t("cal.load", { planned, max })}
                   </span>
                 </p>
-                {day.allDay.map((title, index) => (
-                  <p
-                    key={index}
-                    aria-label={t("cal.googleEvent", { title })}
-                    className="mt-1 truncate rounded-md border border-border bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground"
-                  >
-                    {title}
-                  </p>
-                ))}
               </div>
             );
           })}
@@ -199,8 +170,14 @@ export function TimeGrid({
               >
                 {open ? (
                   <>
-                    <div className="absolute inset-x-0 top-0 bg-muted/70" style={{ height: y(open.start) }} />
-                    <div className="absolute inset-x-0 bottom-0 bg-muted/70" style={{ top: y(open.end) }} />
+                    <div
+                      className="absolute inset-x-0 top-0 bg-muted/70"
+                      style={{ height: y(open.start) }}
+                    />
+                    <div
+                      className="absolute inset-x-0 bottom-0 bg-muted/70"
+                      style={{ top: y(open.end) }}
+                    />
                   </>
                 ) : (
                   <div className="absolute inset-0 bg-muted/70" />

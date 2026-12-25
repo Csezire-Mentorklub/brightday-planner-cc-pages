@@ -14,12 +14,10 @@ import { useI18n } from "@/i18n";
 export interface ConflictView {
   title: string;
   time: string;
-  /** What the time overlaps: other planned tasks and calendar events. */
+  /** What the time overlaps: other planned tasks. */
   overlapping: string[];
   /** A free slot to use instead, as text; null when none was found. */
   suggestion: string | null;
-  /** True when the block already sits at this time, so nothing new would be saved. */
-  existing: boolean;
 }
 
 interface Props {
@@ -86,7 +84,7 @@ export function ConflictDialog({
                 onClick={onSaveAnyway}
                 className="h-12 w-full rounded-full text-base"
               >
-                {t(conflict.existing ? "clash.keep" : "clash.anyway")}
+                {t("clash.anyway")}
               </Button>
             </div>
           </div>

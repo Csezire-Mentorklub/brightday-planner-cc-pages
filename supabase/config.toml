@@ -1,1 +1,18 @@
 project_id = "ggsibgcxpahrumoaietp"
+
+# Edge Functions: the deployed files are bundles built by `bun run build:functions`
+# from supabase/functions-src/. Each function checks its caller itself:
+# daily-summary the CRON_SECRET bearer, unsubscribe a signed token, delete-account the
+# user's sign-in token (checked by the sign-in server), so the gateway's JWT check is off.
+
+[functions.daily-summary]
+entrypoint = "./functions/daily-summary/index.js"
+verify_jwt = false
+
+[functions.unsubscribe]
+entrypoint = "./functions/unsubscribe/index.js"
+verify_jwt = false
+
+[functions.delete-account]
+entrypoint = "./functions/delete-account/index.js"
+verify_jwt = false

@@ -1,12 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ArrowLeft, Check, LogOut, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { AvailabilitySettings } from "@/components/calendar/AvailabilitySettings";
-import { GoogleCalendarSettings } from "@/components/calendar/GoogleCalendarSettings";
 import { ConfirmDialog } from "@/components/todo/ConfirmDialog";
 import { PasswordSettings } from "@/components/todo/PasswordSettings";
 import { fieldClass } from "@/components/todo/fields";
@@ -23,7 +21,6 @@ import { Switch } from "@/components/ui/switch";
 import { useTodoMutation } from "@/hooks/use-todo-mutation";
 import { useI18n, type Lang } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
-import { deleteAccount } from "@/lib/account.functions";
 import { profileQuery, saveLanguage, updateProfile } from "@/lib/todo-data";
 import { cn } from "@/lib/utils";
 
@@ -33,7 +30,10 @@ export const Route = createFileRoute("/_authenticated/settings")({
       { title: "Settings — Teendők" },
       { name: "description", content: "Change the language, reminders or your Teendők account." },
       { property: "og:title", content: "Settings — Teendők" },
-      { property: "og:description", content: "Change the language, reminders or your Teendők account." },
+      {
+        property: "og:description",
+        content: "Change the language, reminders or your Teendők account.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -134,7 +134,6 @@ function SettingsPage() {
   const { userEmail } = Route.useRouteContext();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const removeAccount = useServerFn(deleteAccount);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -162,7 +161,10 @@ function SettingsPage() {
   async function removeMyAccount() {
     setBusy(true);
     try {
-      await removeAccount();
+      // The Edge Function deletes the account with the admin key, which never reaches the
+      // browser; the data goes with it (every user table cascades from profiles).
+      const { error } = await supabase.functions.invoke("delete-account", { method: "POST" });
+      if (error) throw error;
       await queryClient.cancelQueries();
       queryClient.clear();
       await supabase.auth.signOut({ scope: "local" });
@@ -215,7 +217,6 @@ function SettingsPage() {
 
       <ReminderSettings />
       <AvailabilitySettings />
-      <GoogleCalendarSettings />
       <PasswordSettings email={userEmail} />
 
       <section className="mt-4 rounded-3xl border border-border bg-card p-5 shadow-card">

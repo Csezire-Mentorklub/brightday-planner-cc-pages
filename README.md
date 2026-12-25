@@ -31,23 +31,36 @@ LANGUAGE AND STYLE
 - Design for phones first, and adapt well to desktop.
 - Include helpful empty states, loading states and error messages.
 
-This project was built with [Lovable](https://lovable.dev).
+## How it runs (GitHub Pages variant)
 
-## Build with Lovable
+The app started in Lovable; this copy runs without it:
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/a5a6d024-2676-42ee-a3fb-b7745de88267).
+- **Page:** a static single-page app (TanStack Router, React, Tailwind) on GitHub Pages at
+  `https://csezire-mentorklub.github.io/brightday-planner-cc-pages/`.
+- **Data and sign-in:** a Supabase project, from the browser with row-level security.
+- **Server work:** three Supabase Edge Functions, built from `supabase/functions-src/`:
+  `delete-account`, `daily-summary` (called hourly by `pg_cron`, sends through Resend) and
+  `unsubscribe`.
+- **Google Calendar:** not part of this variant. Google sign-in stays.
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+## Local development
 
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Needs [Bun](https://bun.sh). Copy `.env.example` to `.env.local` and fill in the two public values.
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install
+bun run dev        # http://localhost:8080
+bun run test
+bun run build      # dist/, with dist/404.html for deep links
+bun run preview    # the built app at http://localhost:8080/brightday-planner-cc-pages/
 ```
+
+`BASE_PATH=/ bun run build` builds for a custom domain at the root.
+
+## Publishing
+
+- **Page:** every push to `main` runs `.github/workflows/pages.yml` (tests, build, Pages deploy).
+- **Edge Functions:** `bun run build:functions` bundles them into `supabase/functions/<name>/index.js`;
+  then `bunx supabase functions deploy --use-api --project-ref <ref>` uploads them (after
+  `bunx supabase login`). Their settings are in `supabase/config.toml`.
+- **Schema and schedule:** numbered migrations in `drizzle/migrations/`.
