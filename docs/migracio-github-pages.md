@@ -7,6 +7,9 @@ Alap: a `brightday-planner-cc` repó `main` ága (`4b05741`) és a
 `brightday-planner-cc` Supabase-projekt (`ggsibgcxpahrumoaietp`, eu-west-1),
 2026-12-25-i állapot.
 
+Alternatíva: [Vercel-változat](migracio-vercel.md). Ott a szerverkód nagy része
+változatlanul maradhat.
+
 ---
 
 ## Ami már kész
