@@ -1,0 +1,17 @@
+# Text files use LF line endings in the repository and in the working copy,
+# whatever core.autocrlf is set to. Generated files (src/routeTree.gen.ts)
+# are written with LF, so they no longer show up as changed.
+* text=auto eol=lf
+
+# Binary files are never converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
